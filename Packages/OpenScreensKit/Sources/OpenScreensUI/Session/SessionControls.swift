@@ -234,8 +234,20 @@ struct RemoteActionMenuItems: View {
     let session: RemoteSession
     var onCurtain: () -> Void
 
+    #if os(iOS)
+    private static let focusDock = RemoteShortcut(
+        name: "Show Remote Dock", modifiers: .control, key: .function(3))
+    #endif
+
     var body: some View {
         if session.computer.kind.isApple {
+            #if os(iOS)
+            Button("Show Remote Dock", systemImage: "dock.rectangle") {
+                session.send(Self.focusDock)
+            }
+            .disabled(!session.canSendInput)
+            #endif
+
             Button(
                 session.isCurtained ? "Turn Off Curtain Mode" : "Turn On Curtain Mode…",
                 systemImage: session.isCurtained ? "eye" : "eye.slash",

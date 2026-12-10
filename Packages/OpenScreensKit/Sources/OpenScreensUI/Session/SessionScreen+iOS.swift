@@ -307,10 +307,23 @@ struct SessionSettingsSheet: View {
 /// one of them. So they stand beside the picture where the screen has a
 /// strip the picture cannot use, and everywhere else they are put away to a
 /// small handle as soon as the remote screen is touched.
+struct SessionControlsPositionPicker: View {
+    @Binding var edge: SessionControlsEdge
+
+    var body: some View {
+        Picker("Remote Controls Position", selection: $edge) {
+            ForEach(SessionControlsEdge.allCases, id: \.self) { edge in
+                Text(edge.title).tag(edge)
+            }
+        }
+    }
+}
+
 struct SessionControls: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.layoutDirection) private var layoutDirection
     let session: RemoteSession
     let deckIsOut: Bool
     let showsHardwareKeyboardHint: Bool
@@ -325,7 +338,6 @@ struct SessionControls: View {
     @State private var isOut = true
     /// Whether the controls have been touched since they came out.
     @State private var wasUsed = false
-    @State private var dragOffset = CGSize.zero
     @State private var screenshotURL: URL?
     @State private var showsTypeText = false
     @State private var showsFilePicker = false
@@ -343,14 +355,13 @@ struct SessionControls: View {
         GeometryReader { geometry in
             let layout = bridge.chromeLayout
                 ?? SessionChromeLayout(size: geometry.size, safeArea: .zero)
-            switch layout.controls {
-            case .strip(let strip):
+            if UIDevice.current.userInterfaceIdiom != .pad,
+               edge == .top, case .strip(let strip) = layout.controls {
                 bar(.vertical)
-                    // The screen's corners are at both ends of the strip.
                     .frame(width: strip.width, height: max(strip.height - 44, 0))
                     .position(x: strip.midX, y: strip.midY)
-            case .floating:
-                floating(layout)
+            } else {
+                floating(layout, height: geometry.size.height)
             }
         }
         .animation(.smooth(duration: 0.25), value: isOut)
@@ -389,38 +400,38 @@ struct SessionControls: View {
 
     // MARK: Over the picture
 
-    private func floating(_ layout: SessionChromeLayout) -> some View {
-        let shown = isOut || staysOut
-        // What covers the bottom of the screen: a keyboard, the deck, or
-        // only the part the system keeps for the home indicator.
-        let covered = max(bridge.bottomObstruction, layout.safeArea.bottom)
-        return VStack(spacing: 0) {
-            if edge == .bottom { Spacer(minLength: 0) }
-            Group {
-                if shown {
-                    bar(.horizontal)
-                        .padding(.top, layout.pictureInsets.top + 8)
-                        .padding(.bottom, covered + 8)
-                } else {
-                    handle
-                        // Beside a sensor housing the handle is mostly
-                        // above the picture, just clear of the housing.
-                        // Anywhere else it sits on the top of the picture,
-                        // and not above it: the strip left clear for a
-                        // screen's corners is the system's to take taps in.
-                        .padding(.top, layout.pictureInsets.top >= SessionChromeLayout.shallowestHousing
-                            ? layout.pictureInsets.top - 18
-                            : layout.pictureInsets.top)
-                        .padding(.bottom, max(bridge.bottomObstruction, 2))
-                }
-            }
-            .offset(dragOffset)
-            .gesture(edgeDrag)
-            if edge == .top { Spacer(minLength: 0) }
+    private var isVertical: Bool { edge == .left || edge == .right }
+
+    private var alignment: Alignment {
+        switch edge {
+        case .top: .top
+        case .bottom: .bottom
+        case .left: layoutDirection == .leftToRight ? .leading : .trailing
+        case .right: layoutDirection == .leftToRight ? .trailing : .leading
         }
-        .padding(.leading, layout.pictureInsets.left + 10)
-        .padding(.trailing, layout.pictureInsets.right + 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func floating(_ layout: SessionChromeLayout, height: CGFloat) -> some View {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        // Leave room for the iPadOS multitasking control when using the top.
+        let top = max(layout.pictureInsets.top + 8, isPad ? layout.safeArea.top + 36 : 8)
+        let bottom = max(bridge.bottomObstruction, layout.safeArea.bottom) + 8
+        let left = layout.pictureInsets.left + 8
+        let right = layout.pictureInsets.right + 8
+        return Group {
+            if isOut || staysOut {
+                bar(isVertical ? .vertical : .horizontal)
+                    .frame(maxHeight: isVertical ? min(560, max(0, height - top - bottom)) : nil)
+                    .fixedSize(horizontal: isVertical, vertical: !isVertical)
+            } else {
+                handle
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        .padding(.top, top)
+        .padding(.bottom, bottom)
+        .padding(.leading, layoutDirection == .leftToRight ? left : right)
+        .padding(.trailing, layoutDirection == .leftToRight ? right : left)
     }
 
     /// What is left of the controls while they are put away.
@@ -431,39 +442,15 @@ struct SessionControls: View {
         } label: {
             Capsule()
                 .fill(.primary.opacity(0.7))
-                .frame(width: 30, height: 4)
-                .frame(width: 58, height: 16)
+                .frame(width: isVertical ? 4 : 30, height: isVertical ? 30 : 4)
+                .frame(width: isVertical ? 16 : 58, height: isVertical ? 58 : 16)
                 .glassControl()
-                .frame(width: 96, height: 30)
+                .frame(width: isVertical ? 44 : 76, height: isVertical ? 76 : 44, alignment: alignment)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Show Controls")
         .transition(.opacity.combined(with: .scale(scale: 0.7)))
-    }
-
-    /// Dragging the controls, or their handle, towards the middle of the
-    /// screen brings them out; dragging them most of the way across moves
-    /// them to the other edge.
-    private var edgeDrag: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                dragOffset = CGSize(width: 0, height: value.translation.height)
-            }
-            .onEnded { value in
-                let inward = edge == .top
-                    ? value.predictedEndTranslation.height
-                    : -value.predictedEndTranslation.height
-                wasUsed = true
-                withAnimation(.smooth(duration: 0.3)) {
-                    if inward > 220 {
-                        model.settings.sessionControlsEdge = edge == .top ? .bottom : .top
-                    } else if inward > 16 {
-                        isOut = true
-                    }
-                    dragOffset = .zero
-                }
-            }
     }
 
     // MARK: The bar
@@ -590,18 +577,11 @@ struct SessionControls: View {
                     session.saveToLibrary()
                 }
             }
-            if case .floating = bridge.chromeLayout?.controls ?? .floating {
-                Divider()
-                Toggle(isOn: $settings.keepsSessionControlsVisible) {
-                    Label("Keep Controls in View", systemImage: "pin")
-                }
-                Button(
-                    edge == .top ? "Move Controls to the Bottom" : "Move Controls to the Top",
-                    systemImage: edge == .top ? "arrow.down.to.line" : "arrow.up.to.line"
-                ) {
-                    model.settings.sessionControlsEdge = edge == .top ? .bottom : .top
-                }
+            Divider()
+            Toggle(isOn: $settings.keepsSessionControlsVisible) {
+                Label("Keep Controls in View", systemImage: "pin")
             }
+            SessionControlsPositionPicker(edge: $settings.sessionControlsEdge)
         } label: {
             ToolbarIcon(systemName: "ellipsis.circle")
         }

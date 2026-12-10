@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 /// App-wide preferences, stored in user defaults.
 @MainActor
@@ -144,7 +147,7 @@ public final class AppSettings {
         confirmsDisconnect = defaults.bool(forKey: Key.confirmsDisconnect)
         hapticFeedback = defaults.object(forKey: Key.haptics) as? Bool ?? true
         showsMenuBarItem = defaults.bool(forKey: Key.menuBarItem)
-        sessionControlsEdge = SessionControlsEdge(rawValue: defaults.string(forKey: Key.controlsEdge) ?? "") ?? .top
+        sessionControlsEdge = SessionControlsEdge(rawValue: defaults.string(forKey: Key.controlsEdge) ?? "") ?? Self.defaultControlsEdge
         keepsSessionControlsVisible = defaults.bool(forKey: Key.keepsControlsVisible)
         toolbarItems = (defaults.stringArray(forKey: Key.toolbarItems))?
             .compactMap(ToolbarItemKind.init(rawValue:)) ?? ToolbarItemKind.defaultItems
@@ -156,6 +159,13 @@ public final class AppSettings {
         hidesOfflineTailscaleDevices = defaults.bool(forKey: Key.hidesOfflineTailscale)
         lastSeenVersion = defaults.string(forKey: Key.lastSeenVersion)
         supportPrompt = Self.readCodable(defaults, Key.supportPrompt) ?? SupportPrompt()
+    }
+
+    private static var defaultControlsEdge: SessionControlsEdge {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad { return .left }
+        #endif
+        return .top
     }
 
     /// Restores every preference to its default value.
@@ -231,9 +241,19 @@ public final class AppSettings {
 
 /// The edge of the picture a session's controls come out of.
 public enum SessionControlsEdge: String, CaseIterable, Sendable {
-    /// Over the remote Mac's menu bar, where there is least to cover.
     case top
     case bottom
+    case left
+    case right
+
+    public var title: String {
+        switch self {
+        case .top: String(localized: "Top")
+        case .bottom: String(localized: "Bottom")
+        case .left: String(localized: "Left")
+        case .right: String(localized: "Right")
+        }
+    }
 }
 
 public enum LibraryLayout: String, CaseIterable, Identifiable, Sendable {

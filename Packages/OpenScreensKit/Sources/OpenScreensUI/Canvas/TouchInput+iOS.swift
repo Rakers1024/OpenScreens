@@ -7,6 +7,7 @@ import rootshellVNC
 
 /// Bookkeeping for gestures in progress.
 struct TouchState {
+    var pendingDirectHold: CGPoint?
     enum TwoFingerMode {
         case undecided, scroll, zoom
     }
@@ -83,12 +84,12 @@ extension RemoteCanvasView: UIGestureRecognizerDelegate {
         let threeFingerTap = add(UITapGestureRecognizer(target: self, action: #selector(handleThreeFingerTap(_:))))
         threeFingerTap.numberOfTouchesRequired = 3
 
-        // Press and hold, then move: a drag with the left button.
+        // A stationary hold right-clicks in direct touch; moving drags.
         let hold = add(UILongPressGestureRecognizer(target: self, action: #selector(handleHoldDrag(_:))))
         hold.minimumPressDuration = 0.32
         hold.allowableMovement = 12
 
-        // Tap, then press again and move: the trackpad "tap and a half" drag.
+        // Tap, then press again and move for a left-button drag in either mode.
         let tapThenHold = add(UILongPressGestureRecognizer(target: self, action: #selector(handleHoldDrag(_:))))
         tapThenHold.numberOfTapsRequired = 1
         tapThenHold.minimumPressDuration = 0.06
@@ -296,7 +297,9 @@ extension RemoteCanvasView: UIGestureRecognizerDelegate {
     private func secondaryClick(at viewPoint: CGPoint) {
         guard session.canSendInput else { return }
         claimFocus()
-        if !isTrackpadMode, let remote = remotePoint(at: viewPoint) {
+        stopMomentum()
+        if !isTrackpadMode {
+            guard let remote = remotePoint(at: viewPoint) else { return }
             setPointer(remote, send: false)
         }
         haptic()
@@ -314,31 +317,66 @@ extension RemoteCanvasView: UIGestureRecognizerDelegate {
     // MARK: Drags
 
     @objc private func handleHoldDrag(_ recognizer: UILongPressGestureRecognizer) {
-        drag(recognizer, button: .left)
+        if recognizer.numberOfTapsRequired != 0 || isTrackpadMode {
+            drag(recognizer, button: .left)
+            return
+        }
+        let point = recognizer.location(in: self)
+        switch recognizer.state {
+        case .began:
+            guard session.canSendInput else { return }
+            stopMomentum()
+            touchState.pendingDirectHold = point
+        case .changed:
+            if let start = touchState.pendingDirectHold {
+                guard hypot(point.x - start.x, point.y - start.y) >= 8 else { return }
+                touchState.pendingDirectHold = nil
+                beginDrag(at: start, button: .left)
+            }
+            drag(recognizer, button: .left)
+        case .ended:
+            if let start = touchState.pendingDirectHold {
+                touchState.pendingDirectHold = nil
+                touchState.lastTapTime = 0
+                secondaryClick(at: start)
+            } else {
+                drag(recognizer, button: .left)
+            }
+        case .cancelled, .failed:
+            touchState.pendingDirectHold = nil
+            drag(recognizer, button: .left)
+        default:
+            break
+        }
     }
 
     @objc private func handleTwoFingerHoldDrag(_ recognizer: UILongPressGestureRecognizer) {
         drag(recognizer, button: .right)
     }
 
-    private func drag(_ recognizer: UILongPressGestureRecognizer, button: PointerButtons) {
+    private func beginDrag(at viewPoint: CGPoint, button: PointerButtons) {
         guard session.canSendInput else { return }
+        claimFocus()
+        stopMomentum()
+        if !isTrackpadMode, let remote = remotePoint(at: viewPoint) {
+            setPointer(remote)
+        }
+        touchState.isDragging = true
+        touchState.dragButton = button
+        lastDragViewPoint = viewPoint
+        touchState.lastPanTime = CACurrentMediaTime()
+        buttons.insert(button)
+        session.pointer(buttons: buttons, at: pointerLocation)
+        haptic(.medium)
+    }
+
+    private func drag(_ recognizer: UILongPressGestureRecognizer, button: PointerButtons) {
         let viewPoint = recognizer.location(in: self)
         switch recognizer.state {
         case .began:
-            claimFocus()
-            stopMomentum()
-            if !isTrackpadMode, let remote = remotePoint(at: viewPoint) {
-                setPointer(remote)
-            }
-            touchState.isDragging = true
-            touchState.dragButton = button
-            lastDragViewPoint = viewPoint
-            touchState.lastPanTime = CACurrentMediaTime()
-            buttons.insert(button)
-            session.pointer(buttons: buttons, at: pointerLocation)
-            haptic(.medium)
+            beginDrag(at: viewPoint, button: button)
         case .changed:
+            guard session.canSendInput, touchState.isDragging else { return }
             movePointer(to: viewPoint)
             updateEdgePan(for: viewPoint)
         case .ended, .cancelled, .failed:

@@ -271,6 +271,22 @@ final class SessionUITests: XCTestCase {
         XCTAssertFalse(pointerEvents().contains { $0.buttons == 1 }, "a left click arrived too")
     }
 
+    func testStationaryHoldInTouchModeSendsOnlyOneRightClick() async throws {
+        let canvas = try await launch(touch: "touch")
+
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            .press(forDuration: 0.65)
+
+        let released = await server.waitForEvents { events in
+            guard let down = events.firstIndex(where: { if case .pointer(_, _, 4) = $0 { true } else { false } })
+            else { return false }
+            return events[down...].contains { if case .pointer(_, _, 0) = $0 { true } else { false } }
+        }
+        XCTAssertTrue(released, "no complete right click arrived: \(pointerEvents())")
+        XCTAssertEqual(pointerEvents().filter { $0.buttons == 4 }.count, 1)
+        XCTAssertFalse(pointerEvents().contains { $0.buttons == 1 })
+    }
+
     /// The top of a remote Mac's screen is its menu bar, and where the
     /// picture reaches the top of the device that is a strip the system may
     /// keep for a gesture of its own. A tap there is a click all the same,

@@ -133,6 +133,7 @@ struct GeneralSettingsPane: View {
                 Toggle("Show Connection Statistics", isOn: $settings.showsStatisticsOverlay)
                 #if os(iOS)
                 Toggle("Haptic Feedback", isOn: $settings.hapticFeedback)
+                SessionControlsPositionPicker(edge: $settings.sessionControlsEdge)
                 #endif
             } header: {
                 Text("Sessions")

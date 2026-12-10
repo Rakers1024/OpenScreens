@@ -885,6 +885,16 @@
         }
       }
     },
+    "Bottom" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下侧"
+          }
+        }
+      }
+    },
     "Bottom Display" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3297,6 +3307,16 @@
         }
       }
     },
+    "Left" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左侧"
+          }
+        }
+      }
+    },
     "Left Arrow" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5127,6 +5147,16 @@
         }
       }
     },
+    "Remote Controls Position" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程控制栏位置"
+          }
+        }
+      }
+    },
     "Remote Desktop" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5363,6 +5393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Return"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右侧"
           }
         }
       }
@@ -5983,6 +6023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在菜单栏中显示OpenScreens"
+          }
+        }
+      }
+    },
+    "Show Remote Dock" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示远程程序坞"
           }
         }
       }
@@ -7821,6 +7871,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示或隐藏程序坞"
+          }
+        }
+      }
+    },
+    "Top" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上侧"
           }
         }
       }
