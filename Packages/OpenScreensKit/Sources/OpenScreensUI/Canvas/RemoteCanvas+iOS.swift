@@ -535,6 +535,7 @@ public final class RemoteCanvasView: UIView {
     /// How a foldable is held decides what the lower part of the screen is
     /// for, and moves the picture out of the way of it.
     private func installHingeObserver() {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return }
         let interaction = UIHingeInteraction { [weak self] _, update in
             // How the phone is folded says nothing about a desktop drawn on
@@ -564,6 +565,7 @@ public final class RemoteCanvasView: UIView {
             self.setNeedsLayout()
         }
         addInteraction(interaction)
+        #endif
     }
 }
 

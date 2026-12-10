@@ -25,6 +25,8 @@ let package = Package(
     dependencies: [
         // Later swift-system releases require macOS and iOS 26.
         .package(url: "https://github.com/apple/swift-system.git", exact: "1.6.1"),
+        // Keep SwiftNIO buildable on the fallback Xcode 26 runner.
+        .package(url: "https://github.com/apple/swift-collections.git", exact: "1.7.1"),
         // Hashes and HMAC for NTLM and CredSSP. CryptoKit on Apple's systems.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
         // TLS, which RDP starts in the middle of a connection, over whatever

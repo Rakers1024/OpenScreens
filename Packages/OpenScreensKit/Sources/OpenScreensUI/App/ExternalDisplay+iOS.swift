@@ -50,8 +50,10 @@ struct ExternalDisplayAccessory: UIViewControllerRepresentable {
 }
 
 final class ExternalDisplayAccessoryController: UIViewController {
+    #if compiler(>=6.4)
     /// The registration, kept untyped so the class builds for iOS 26.
     private var registration: AnyObject?
+    #endif
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -69,6 +71,7 @@ final class ExternalDisplayAccessoryController: UIViewController {
     }
 
     private func register() {
+        #if compiler(>=6.4)
         guard #available(iOS 27.0, *), registration == nil else { return }
         let configuration = UISceneConfiguration(
             name: "External Display", sessionRole: .windowExternalDisplayNonInteractive)
@@ -76,13 +79,16 @@ final class ExternalDisplayAccessoryController: UIViewController {
         let registration = registerSceneAccessory(.externalNonInteractive(sceneConfiguration: configuration))
         registration.isEnabled = true
         self.registration = registration
+        #endif
     }
 
     private func unregister() {
+        #if compiler(>=6.4)
         guard #available(iOS 27.0, *),
               let registration = registration as? UISceneAccessoryRegistration else { return }
         unregisterSceneAccessory(registration)
         self.registration = nil
+        #endif
     }
 }
 

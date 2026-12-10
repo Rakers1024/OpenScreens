@@ -18,6 +18,8 @@ let package = Package(
     dependencies: [
         // Later swift-system releases require macOS and iOS 26.
         .package(url: "https://github.com/apple/swift-system.git", exact: "1.6.1"),
+        // Keep SwiftNIO buildable on the fallback Xcode 26 runner.
+        .package(url: "https://github.com/apple/swift-collections.git", exact: "1.7.1"),
         .package(url: "https://github.com/attaswift/BigInt.git", from: "5.3.0"),
         // Already used and resolved by the host application. RFBTransport
         // consumes these products directly for VeNCrypt STARTTLS rather than

@@ -32,6 +32,7 @@ struct DeviceHingeListener: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             view.addInteraction(UIHingeInteraction { _, update in
                 if update.hinge != nil {
@@ -39,6 +40,7 @@ struct DeviceHingeListener: UIViewRepresentable {
                 }
             })
         }
+        #endif
         return view
     }
 
