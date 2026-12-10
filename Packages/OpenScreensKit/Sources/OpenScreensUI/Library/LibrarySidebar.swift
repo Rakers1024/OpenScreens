@@ -109,9 +109,9 @@ struct LibrarySidebar: View {
                     Label("Delete Group", systemImage: "trash")
                 }
             }
-            .dropDestination(for: String.self) { items, _ in
+            .dropDestination(for: String.self, action: { items, _ in
                 move(items, to: group.id)
-            }
+            }, isTargeted: { _ in })
     }
 
     private func row(_ item: LibraryFilter, count: Int) -> some View {
@@ -121,10 +121,12 @@ struct LibrarySidebar: View {
     }
 
     /// Handles computers dropped on a group. The payload is the computer's ID.
-    private func move(_ items: [String], to group: UUID) {
-        for id in items.compactMap(UUID.init(uuidString:)) {
+    private func move(_ items: [String], to group: UUID) -> Bool {
+        let ids = items.compactMap(UUID.init(uuidString:))
+        for id in ids {
             model.library.update(id) { $0.groupID = group }
         }
+        return !ids.isEmpty
     }
 }
 

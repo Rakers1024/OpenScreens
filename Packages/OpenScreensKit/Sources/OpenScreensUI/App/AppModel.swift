@@ -229,8 +229,8 @@ public final class AppModel {
     /// Applies preference changes that switch a service on or off.
     private func followSettings() {
         settingsTask = Task { [weak self, settings] in
-            let watched = observedValues { [weak settings] in
-                guard let settings else { return nil as WatchedSettings? }
+            let watched = observedValues { [weak settings] () -> WatchedSettings? in
+                guard let settings else { return nil }
                 return WatchedSettings(
                     nearby: settings.showsNearbyComputers,
                     tailscale: settings.tailscaleEnabled,

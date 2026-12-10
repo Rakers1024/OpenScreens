@@ -1,26 +1,35 @@
 import Observation
+import os
 
 /// Reads the initial value and re-registers after each observed change.
-/// The callback runs before the mutation, so each new read runs on the main actor.
 func observedValues<Value: Sendable>(
     _ read: @escaping @MainActor @Sendable () -> Value?
 ) -> AsyncStream<Value> {
     let (stream, continuation) = AsyncStream<Value>.makeStream()
+    let stopped = OSAllocatedUnfairLock(initialState: false)
+    continuation.onTermination = { _ in stopped.withLock { $0 = true } }
+    trackObservedValue(read, continuation: continuation, stopped: stopped)
+    return stream
+}
 
-    @MainActor @Sendable func track() {
-        let value = withObservationTracking {
-            read()
-        } onChange: {
-            Task { @MainActor in track() }
-        }
-
-        if let value {
-            continuation.yield(value)
-        } else {
-            continuation.finish()
+private func trackObservedValue<Value: Sendable>(
+    _ read: @escaping @MainActor @Sendable () -> Value?,
+    continuation: AsyncStream<Value>.Continuation,
+    stopped: OSAllocatedUnfairLock<Bool>
+) {
+    guard !stopped.withLock({ $0 }) else { return }
+    let value = withObservationTracking {
+        read()
+    } onChange: {
+        // Read on the main actor after the mutation that triggered the callback.
+        Task { @MainActor in
+            trackObservedValue(read, continuation: continuation, stopped: stopped)
         }
     }
 
-    track()
-    return stream
+    if let value {
+        continuation.yield(value)
+    } else {
+        continuation.finish()
+    }
 }

@@ -16,10 +16,18 @@ minimum_version() {
     '
 }
 
-test "$(lipo -archs "$mac_app/Contents/MacOS/OpenScreens")" = arm64
-test "$(minimum_version "$mac_app/Contents/MacOS/OpenScreens" MACOS)" = 15.0
-test "$(lipo -archs "$ios_app/OpenScreens")" = arm64
-test "$(minimum_version "$ios_app/OpenScreens" IOS)" = 17.0
+verify_binary() {
+    local binary=$1 platform=$2 expected_minimum=$3
+    local architecture minimum
+    architecture=$(lipo -archs "$binary")
+    minimum=$(minimum_version "$binary" "$platform")
+    echo "$binary ($platform): $architecture, minimum $minimum"
+    test "$architecture" = arm64
+    test "$minimum" = "$expected_minimum"
+}
+
+verify_binary "$mac_app/Contents/MacOS/OpenScreens" MACOS 15.0
+verify_binary "$ios_app/OpenScreens" IOS 17.0
 
 mkdir -p "$work/dmg" "$work/ipa/Payload"
 ditto "$mac_app" "$work/dmg/OpenScreens.app"
