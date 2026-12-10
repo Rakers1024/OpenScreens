@@ -41,8 +41,6 @@ struct SessionToolbar: ToolbarContent {
             .help("Clipboard")
         }
 
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-
         ToolbarItemGroup(placement: .primaryAction) {
             Menu("Display", systemImage: "display") {
                 DisplayMenuItems(session: session)
@@ -55,8 +53,6 @@ struct SessionToolbar: ToolbarContent {
             }
             .help("Save a picture of the remote screen")
         }
-
-        ToolbarSpacer(.fixed, placement: .primaryAction)
 
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: "ellipsis") {

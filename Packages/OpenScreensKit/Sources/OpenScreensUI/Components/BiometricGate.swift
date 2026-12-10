@@ -164,7 +164,7 @@ struct AppLockModifier: ViewModifier {
                 Button(BiometricGate.unlockTitle) {
                     Task { await unlockIfNeeded() }
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(model.lock.isAuthenticating)
             }

@@ -1,18 +1,23 @@
 import SwiftUI
 
-// Shared Liquid Glass building blocks. Everything that floats above the
-// remote screen or the library is built from these, so the app has one
-// consistent material vocabulary.
+// Shared material backgrounds for controls floating above the remote screen or library.
 
 extension View {
     /// A floating glass panel with the app's standard corner radius.
     public func glassPanel(cornerRadius: CGFloat = 26, tint: Color? = nil) -> some View {
-        glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background {
+            shape.fill(.regularMaterial)
+            shape.fill(tint ?? .clear)
+        }
     }
 
-    /// A glass capsule that responds to touch, for controls.
-    public func glassControl(tint: Color? = nil, isInteractive: Bool = true) -> some View {
-        glassEffect(.regular.tint(tint).interactive(isInteractive), in: .capsule)
+    /// A material capsule for controls.
+    public func glassControl(tint: Color? = nil) -> some View {
+        background {
+            Capsule().fill(.regularMaterial)
+            Capsule().fill(tint ?? .clear)
+        }
     }
 
     /// Applies `transform` only when `condition` holds.
@@ -61,7 +66,7 @@ public struct GlassIconButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .background(.regularMaterial, in: Circle())
         .accessibilityLabel(label)
         .help(label)
     }

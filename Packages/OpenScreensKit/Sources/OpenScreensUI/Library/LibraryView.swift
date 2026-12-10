@@ -476,7 +476,6 @@ private struct EmptyLibraryView: View {
                 .padding(32)
                 .frame(maxWidth: .infinity)
         }
-        .defaultScrollAnchor(.center, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
     }
 
@@ -525,7 +524,7 @@ private struct EmptyLibraryView: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
     }
 
     private var addButton: some View {
@@ -534,7 +533,7 @@ private struct EmptyLibraryView: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.borderedProminent)
     }
 
     private func tip(_ symbol: String, _ text: LocalizedStringKey) -> some View {

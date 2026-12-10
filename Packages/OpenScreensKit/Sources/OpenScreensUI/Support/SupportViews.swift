@@ -153,7 +153,7 @@ struct SupportCard: View {
                         .frame(minWidth: 64)
                         .frame(maxWidth: sideBySide ? nil : .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
             }
         }
         .controlSize(.large)
@@ -167,7 +167,7 @@ struct SupportCard: View {
                 .lineLimit(1)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
     }
 }
 
@@ -188,7 +188,7 @@ struct StarButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.borderedProminent)
     }
 }
 
@@ -242,7 +242,7 @@ struct FollowLinks: View {
                     Text(verbatim: place.name)
                         .lineLimit(1)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .accessibilityLabel(place.accessibilityLabel)
             }

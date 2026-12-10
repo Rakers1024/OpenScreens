@@ -6,7 +6,7 @@ let package = Package(
     name: "rootshellVNC",
     defaultLocalization: "en",
     platforms: [
-        .iOS(.v18),
+        .iOS(.v17),
         .macOS(.v15),
     ],
     products: [
@@ -16,6 +16,8 @@ let package = Package(
         .library(name: "RFBRendering", targets: ["RFBRendering"]),
     ],
     dependencies: [
+        // Later swift-system releases require macOS and iOS 26.
+        .package(url: "https://github.com/apple/swift-system.git", exact: "1.6.1"),
         .package(url: "https://github.com/attaswift/BigInt.git", from: "5.3.0"),
         // Already used and resolved by the host application. RFBTransport
         // consumes these products directly for VeNCrypt STARTTLS rather than

@@ -125,7 +125,7 @@ private struct ProgressCard: View {
             }
             .animation(.default, value: detail)
             Button("Cancel", role: .cancel, action: onCancel)
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .keyboardShortcut(.cancelAction)
         }
         .padding(26)
@@ -176,15 +176,15 @@ private struct FailureCard: View {
             }
             HStack(spacing: 12) {
                 Button("Close", role: .cancel, action: onClose)
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 if let onWake {
                     Button("Wake", systemImage: "power", action: onWake)
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                         .help("Send a Wake-on-LAN signal, then try again")
                 }
                 Button("Try Again", action: onRetry)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -220,14 +220,14 @@ struct SessionChoiceCard: View {
                 Button(action: onLogIn) {
                     Text("Log In as Yourself").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 Button(action: onShare) {
                     Text(shareTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 Button("Cancel", role: .cancel, action: onCancel)
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
             }
             .controlSize(.large)
@@ -284,11 +284,11 @@ struct LoginWindowCard: View {
                 Button(action: onDecline) {
                     Text("Not Now").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 Button(action: onLogIn) {
                     Text("Log In").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
         }
@@ -353,16 +353,16 @@ struct HostKeyCard: View {
                     // The safe answer is the default one.
                     Button(prompt.subject == .certificate ? "Trust New Certificate" : "Trust New Key",
                            role: .destructive, action: onTrust)
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                     Button("Cancel", role: .cancel, action: onCancel)
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Cancel", role: .cancel, action: onCancel)
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                         .keyboardShortcut(.cancelAction)
                     Button("Trust and Connect", action: onTrust)
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -516,10 +516,10 @@ private struct CredentialCard: View {
 
             HStack(spacing: 12) {
                 Button("Cancel", role: .cancel, action: onCancel)
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Button("Connect", action: submit)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canSubmit)
             }

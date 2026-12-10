@@ -11,7 +11,7 @@ import PackageDescription
 let package = Package(
     name: "RDP",
     platforms: [
-        .iOS(.v18),
+        .iOS(.v17),
         .macOS(.v15),
     ],
     products: [
@@ -23,6 +23,8 @@ let package = Package(
         .executable(name: "rdp-probe", targets: ["rdp-probe"]),
     ],
     dependencies: [
+        // Later swift-system releases require macOS and iOS 26.
+        .package(url: "https://github.com/apple/swift-system.git", exact: "1.6.1"),
         // Hashes and HMAC for NTLM and CredSSP. CryptoKit on Apple's systems.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0" ..< "6.0.0"),
         // TLS, which RDP starts in the middle of a connection, over whatever

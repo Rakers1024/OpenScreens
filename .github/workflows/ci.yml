@@ -1,49 +1,109 @@
-name: CI
+name: Apple builds
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: apple-builds-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # One job, on purpose. Runners for the Xcode 27 image can be scarce: with
-  # the tests and the two builds as separate jobs, one of them was regularly
-  # still waiting for a runner when GitHub gave up on it. Everything here
-  # needs a runner only once.
-  check:
-    name: Tests and builds
+  build:
+    name: Test and package Apple Silicon apps
     runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
-      # One test at a time. Started all at once, the tests that keep time
-      # fail on a runner that is short of it: on 2026-11-24 every SFTP test
-      # took twenty seconds here where it takes one or two on its own, and
-      # two whose server answers on a schedule ran out of theirs. Taken one
-      # at a time the whole run is about a minute on a developer's Mac.
+      - name: Identify toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            build/SourcePackages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-
+      - name: Cache compiled intermediates
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/macOS/Build/Intermediates.noindex
+            build/iOS/Build/Intermediates.noindex
+            build/package-tests/arm64-apple-macosx/debug
+            build/engine-tests/arm64-apple-macosx/debug
+          key: intermediates-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            intermediates-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-
+      - name: Seed Xcode dependency versions
+        run: |
+          lock_dir=OpenScreens.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          mkdir -p "$lock_dir"
+          cp Packages/OpenScreensKit/Package.resolved "$lock_dir/Package.resolved"
+      - name: Build macOS app
+        run: |
+          xcodebuild build -project OpenScreens.xcodeproj -scheme OpenScreens \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build/macOS -clonedSourcePackagesDirPath build/SourcePackages \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+      - name: Build iPhone and iPad app
+        run: |
+          xcodebuild build -project OpenScreens.xcodeproj -scheme 'OpenScreens iOS' \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/iOS -clonedSourcePackagesDirPath build/SourcePackages \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+      - name: Package and verify DMG and IPA
+        run: bash scripts/package-apple-ci.sh
       - name: Package tests
-        run: swift test --package-path Packages/OpenScreensKit --no-parallel
+        run: swift test --package-path Packages/OpenScreensKit --scratch-path "$PWD/build/package-tests" --no-parallel
       - name: Engine tests
-        run: >
-          swift test --package-path Vendor/rootshell-vnc
+        run: >-
+          swift test --package-path Vendor/rootshell-vnc --scratch-path "$PWD/build/engine-tests"
           --filter "RFBProtocolTests|RFBTransportTests|VideoSourceFrameCounterTests|FileTransferNameTests|RemoteDisplaySizeTests"
-      - name: Build the Mac app
-        run: >
-          xcodebuild build
-          -project OpenScreens.xcodeproj
-          -scheme "OpenScreens"
-          -destination "platform=macOS"
-          CODE_SIGNING_ALLOWED=NO
-      - name: Build the iPhone and iPad app
-        run: >
-          xcodebuild build
-          -project OpenScreens.xcodeproj
-          -scheme "OpenScreens iOS"
-          -destination "generic/platform=iOS Simulator"
-          CODE_SIGNING_ALLOWED=NO
+      - name: Upload both packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: openscreens-apple
+          if-no-files-found: error
+          path: |
+            dist/OpenScreens-macOS-arm64.dmg
+            dist/OpenScreens-iOS-arm64.ipa
+
+  release:
+    name: Publish DMG and IPA to GitHub Releases
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: openscreens-apple
+          path: dist
+      - name: Publish compatibility prerelease
+        run: |
+          tag="compat-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" --json assets --jq '[.assets[] | select(.name == "OpenScreens-macOS-arm64.dmg" or .name == "OpenScreens-iOS-arm64.ipa")] | length' | grep -qx 2; then
+            echo "Both release assets are already published."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            --title "OpenScreens Apple Silicon and iOS (${GITHUB_SHA:0:12})" \
+            --notes 'Apple Silicon DMG for macOS 15.0 or later (ad hoc signed, without notarization). Unsigned device IPA for iOS and iPadOS 17.0 or later. The IPA requires signing before installation.' \
+            dist/OpenScreens-macOS-arm64.dmg dist/OpenScreens-iOS-arm64.ipa

@@ -68,7 +68,7 @@ struct ComputerCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.yellow)
                         .padding(7)
-                        .glassEffect(.regular, in: .circle)
+                        .background(.regularMaterial, in: Circle())
                         .padding(8)
                         .accessibilityHidden(true)
                 }
@@ -76,7 +76,7 @@ struct ComputerCard: View {
             .overlay(alignment: .bottomLeading) {
                 if isLive {
                     StatusPill("Connected", color: .green)
-                        .glassEffect(.regular, in: .capsule)
+                        .background(.regularMaterial, in: Capsule())
                         .padding(8)
                 }
             }
