@@ -271,6 +271,13 @@ public final class RemoteCanvasView: UIView {
         case .landscapeLeft: .right
         default: nil
         }
+        let cornerTop: CGFloat
+        if #available(iOS 26.0, *) {
+            // Move down past rounded corners without adding side insets.
+            cornerTop = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+        } else {
+            cornerTop = safeAreaInsets.top
+        }
         return SessionChromeLayout(
             size: bounds.size,
             safeArea: Viewport.Insets(
@@ -278,9 +285,7 @@ public final class RemoteCanvasView: UIView {
                 left: safeAreaInsets.left,
                 bottom: safeAreaInsets.bottom,
                 right: safeAreaInsets.right),
-            // What the system keeps clear so as to stay out of the screen's
-            // rounded corners by moving down rather than in from the sides.
-            cornerTop: edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top,
+            cornerTop: cornerTop,
             sensorSide: sensorSide)
     }
 

@@ -36,6 +36,8 @@ plist="$work/dmg/OpenScreens.app/Contents/Info.plist"
 for key in SUFeedURL SUPublicEDKey SUEnableAutomaticChecks SURequireSignedFeed SUScheduledCheckInterval SUVerifyUpdateBeforeExtraction; do
     /usr/libexec/PlistBuddy -c "Delete :$key" "$plist"
 done
+# Xcode strips Sparkle's headers from the embedded framework.
+codesign --force --sign - "$work/dmg/OpenScreens.app/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign - "$work/dmg/OpenScreens.app"
 codesign --verify --deep --strict "$work/dmg/OpenScreens.app"
 ln -s /Applications "$work/dmg/Applications"

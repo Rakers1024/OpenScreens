@@ -4816,7 +4816,10 @@ public final class VNCSession {
     ) -> @Sendable () -> (() -> Void)? {
         let usesLayer = configuration.framebufferPresentation == .layer
         let region = usesLayer ? presentedFramebufferSurfaceRegion : nil
-        return { [weak self] in
+        let deliver: @MainActor @Sendable (StandardFramebufferFrame) -> Void = { [weak self] frame in
+            self?.deliverFramebufferFrame(frame, renderer: renderer, generation: generation)
+        }
+        return {
             let frame: StandardFramebufferFrame
             if usesLayer,
                let surface = renderer.makeSurfaceFrame(region: region) {
@@ -4828,12 +4831,7 @@ public final class VNCSession {
             }
             return {
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        self?.deliverFramebufferFrame(
-                            frame,
-                            renderer: renderer,
-                            generation: generation)
-                    }
+                    deliver(frame)
                 }
             }
         }
