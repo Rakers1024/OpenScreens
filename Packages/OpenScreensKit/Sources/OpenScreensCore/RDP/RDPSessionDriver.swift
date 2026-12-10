@@ -354,8 +354,8 @@ public final class RDPSessionDriver: ForeignSessionDriver, @unchecked Sendable {
         }
         let bytesPerPixel = Int(format.bitsPerPixel) / 8
         var out = Data(count: pixels.count / 4 * bytesPerPixel)
-        out.withUnsafeMutableBytes { destination in
-            pixels.withUnsafeBytes { source in
+        out.withUnsafeMutableBytes { (destination: UnsafeMutableRawBufferPointer) in
+            pixels.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
                 for i in 0..<(pixels.count / 4) {
                     let b = UInt32(source[i * 4]), g = UInt32(source[i * 4 + 1]), r = UInt32(source[i * 4 + 2])
                     let value = (r * UInt32(format.redMax) / 255) << UInt32(format.redShift)
