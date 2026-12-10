@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 import RFBProtocol
 #if canImport(UIKit)
@@ -42,7 +43,8 @@ public enum VNCKeyboardAvoidanceMode: Equatable, Sendable {
 /// Displays the remote desktop and provides one input/viewport layer for both
 /// Adaptive video and Full Quality framebuffer rendering.
 public struct RemoteDesktopView: View {
-    @Bindable var session: VNCSession
+    var session: VNCSession
+    private var sessionBinding: Binding<VNCSession> { Binding(get: { session }, set: { _ in }) }
     @Environment(\.displayScale) private var displayScale
 
     @State private var viewport = RemoteViewportState()
@@ -233,160 +235,162 @@ public struct RemoteDesktopView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { geometry in
-                let framebufferSize = session.presentedFramebufferSize
-                let framebufferOrigin = session.presentedFramebufferRegion?.origin ?? .zero
+        WithPerceptionTracking {
+            VStack(spacing: 0) {
+                GeometryReader { geometry in
+                    let framebufferSize = session.presentedFramebufferSize
+                    let framebufferOrigin = session.presentedFramebufferRegion?.origin ?? .zero
 
-                ZStack {
-                    Color.black
-                        .ignoresSafeArea()
+                    ZStack {
+                        Color.black
+                            .ignoresSafeArea()
 
-                    desktopContent(in: geometry.size)
-                        .scaleEffect(viewport.scale)
-                        .offset(viewport.offset)
+                        desktopContent(in: geometry.size)
+                            .scaleEffect(viewport.scale)
+                            .offset(viewport.offset)
 
-                    if session.connectionState.isConnected,
-                       framebufferSize.width > 0,
-                       framebufferSize.height > 0 {
-                        interactionLayer(
+                        if session.connectionState.isConnected,
+                           framebufferSize.width > 0,
+                           framebufferSize.height > 0 {
+                            interactionLayer(
+                                viewSize: geometry.size,
+                                framebufferSize: framebufferSize,
+                                framebufferOrigin: framebufferOrigin)
+                        }
+
+                        viewportControls
+
+                        #if canImport(UIKit)
+                        fileTransferOverlay(
                             viewSize: geometry.size,
                             framebufferSize: framebufferSize,
                             framebufferOrigin: framebufferOrigin)
+                        #endif
+
+                        VNCCurtainPrompt(
+                            session: session,
+                            isPresented: $curtainPromptPresented)
+
+                        // Hosts that render their own reconnect/failure prompts
+                        // suppress these; drawing both would stack duplicate
+                        // cards now that the chrome is translucent.
+                        if !hostOwnsRecoveryChrome {
+                            recoveryOverlay
+                        }
                     }
-
-                    viewportControls
-
-                    #if canImport(UIKit)
-                    fileTransferOverlay(
-                        viewSize: geometry.size,
-                        framebufferSize: framebufferSize,
-                        framebufferOrigin: framebufferOrigin)
-                    #endif
-
-                    VNCCurtainPrompt(
-                        session: session,
-                        isPresented: $curtainPromptPresented)
-
-                    // Hosts that render their own reconnect/failure prompts
-                    // suppress these; drawing both would stack duplicate
-                    // cards now that the chrome is translucent.
-                    if !hostOwnsRecoveryChrome {
-                        recoveryOverlay
+                    .clipped()
+                    .confirmationDialog(
+                        String(localized: "Type the saved password?", bundle: .module),
+                        isPresented: $confirmPasswordSend,
+                        titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "Type Password and Log In", bundle: .module)) {
+                            session.sendLoginPassword()
+                        }
+                        Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "The password will be typed into the remote computer, followed by Return.", bundle: .module))
                     }
-                }
-                .clipped()
-                .confirmationDialog(
-                    String(localized: "Type the saved password?", bundle: .module),
-                    isPresented: $confirmPasswordSend,
-                    titleVisibility: .visible
-                ) {
-                    Button(String(localized: "Type Password and Log In", bundle: .module)) {
-                        session.sendLoginPassword()
+                    .onChange(of: geometry.size) { newSize in
+                        viewport.clampOffset(
+                            viewSize: newSize,
+                            framebufferSize: framebufferSize)
+                        #if !canImport(UIKit)
+                        updateRemoteDisplaySize(for: newSize)
+                        #endif
                     }
-                    Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
-                } message: {
-                    Text(String(localized: "The password will be typed into the remote computer, followed by Return.", bundle: .module))
-                }
-                .onChange(of: geometry.size) { _, newSize in
-                    viewport.clampOffset(
-                        viewSize: newSize,
-                        framebufferSize: framebufferSize)
-                    #if !canImport(UIKit)
-                    updateRemoteDisplaySize(for: newSize)
-                    #endif
-                }
-                .onChange(of: framebufferSize) { _, newSize in
-                    viewport.clampOffset(
-                        viewSize: geometry.size,
-                        framebufferSize: newSize)
-                }
-                .onAppear {
-                    presentPendingLoginPasswordPrompt()
-                    #if !canImport(UIKit)
-                    updateRemoteDisplaySize(for: geometry.size)
-                    #endif
-                }
-                .onChange(of: session.loginPasswordPromptPending) { _, pending in
-                    if pending {
+                    .onChange(of: framebufferSize) { newSize in
+                        viewport.clampOffset(
+                            viewSize: geometry.size,
+                            framebufferSize: newSize)
+                    }
+                    .onAppear {
                         presentPendingLoginPasswordPrompt()
-                    }
-                }
-                .onChange(of: displayScale) { _, _ in
-                    #if canImport(UIKit)
-                    updateRemoteDisplaySizeFromMeasuredContainer()
-                    #else
-                    updateRemoteDisplaySize(for: geometry.size)
-                    #endif
-                }
-                .onChange(of: session.connectionState) { _, newState in
-                    if newState.isConnected {
-                        #if canImport(UIKit)
-                        updateRemoteDisplaySizeFromMeasuredContainer()
-                        #else
+                        #if !canImport(UIKit)
                         updateRemoteDisplaySize(for: geometry.size)
                         #endif
-                    } else {
-                        confirmPasswordSend = false
-                        curtainPromptPresented = false
                     }
-                }
-                .onChange(of: session.configuration.displaySizingMode) { _, mode in
-                    if mode == .matchClient {
+                    .onChange(of: session.loginPasswordPromptPending) { pending in
+                        if pending {
+                            presentPendingLoginPasswordPrompt()
+                        }
+                    }
+                    .onChange(of: displayScale) { _ in
                         #if canImport(UIKit)
                         updateRemoteDisplaySizeFromMeasuredContainer()
                         #else
                         updateRemoteDisplaySize(for: geometry.size)
                         #endif
                     }
+                    .onChange(of: session.connectionState) { newState in
+                        if newState.isConnected {
+                            #if canImport(UIKit)
+                            updateRemoteDisplaySizeFromMeasuredContainer()
+                            #else
+                            updateRemoteDisplaySize(for: geometry.size)
+                            #endif
+                        } else {
+                            confirmPasswordSend = false
+                            curtainPromptPresented = false
+                        }
+                    }
+                    .onChange(of: session.configuration.displaySizingMode) { mode in
+                        if mode == .matchClient {
+                            #if canImport(UIKit)
+                            updateRemoteDisplaySizeFromMeasuredContainer()
+                            #else
+                            updateRemoteDisplaySize(for: geometry.size)
+                            #endif
+                        }
+                    }
                 }
-            }
 
+                #if canImport(UIKit)
+                if keyboardAvoidanceMode == .automatic {
+                    Color.clear
+                        // Keyboard layout-guide callbacks can arrive out of order
+                        // during dismissal/reparenting. Once neither the software
+                        // keyboard nor an accessory is active, ignore stale data.
+                        .frame(height: keyboardViewportMetrics.effectiveInset(
+                            reservingObstruction: shouldReserveKeyboardInset))
+                        .accessibilityHidden(true)
+                }
+                #endif
+            }
+            // Two-way sync with the host-visible keyboard request. The local
+            // @State stays authoritative for HUD-driven changes; the equality
+            // guards prevent onChange ping-pong between the two sources.
+            .onChange(of: keyboardActive) { active in
+                if keyboardCapture.softwareKeyboardRequested != active {
+                    keyboardCapture.softwareKeyboardRequested = active
+                }
+                #if canImport(UIKit)
+                updateRemoteDisplaySizeFromMeasuredContainer()
+                #endif
+            }
+            .onChange(of: keyboardCapture.softwareKeyboardRequested) { requested in
+                if keyboardActive != requested {
+                    keyboardActive = requested
+                }
+            }
             #if canImport(UIKit)
-            if keyboardAvoidanceMode == .automatic {
-                Color.clear
-                    // Keyboard layout-guide callbacks can arrive out of order
-                    // during dismissal/reparenting. Once neither the software
-                    // keyboard nor an accessory is active, ignore stale data.
-                    .frame(height: keyboardViewportMetrics.effectiveInset(
-                        reservingObstruction: shouldReserveKeyboardInset))
-                    .accessibilityHidden(true)
+            .background {
+                DockedKeyboardInsetReader(metrics: $keyboardViewportMetrics)
+            }
+            // UIKit's layout guide distinguishes a bottom-docked keyboard from
+            // floating and split keyboards; SwiftUI's safe area does not.
+            .ignoresSafeArea(.keyboard)
+            .onChange(of: keyboardViewportMetrics) { _ in
+                updateRemoteDisplaySizeFromMeasuredContainer()
+            }
+            .onChange(of: keyboardAvoidanceMode) { _ in
+                updateRemoteDisplaySizeFromMeasuredContainer()
+            }
+            .onChange(of: keyboardCapture.inputViewsGeneration) { _ in
+                updateRemoteDisplaySizeFromMeasuredContainer()
             }
             #endif
         }
-        // Two-way sync with the host-visible keyboard request. The local
-        // @State stays authoritative for HUD-driven changes; the equality
-        // guards prevent onChange ping-pong between the two sources.
-        .onChange(of: keyboardActive) { _, active in
-            if keyboardCapture.softwareKeyboardRequested != active {
-                keyboardCapture.softwareKeyboardRequested = active
-            }
-            #if canImport(UIKit)
-            updateRemoteDisplaySizeFromMeasuredContainer()
-            #endif
-        }
-        .onChange(of: keyboardCapture.softwareKeyboardRequested) { _, requested in
-            if keyboardActive != requested {
-                keyboardActive = requested
-            }
-        }
-        #if canImport(UIKit)
-        .background {
-            DockedKeyboardInsetReader(metrics: $keyboardViewportMetrics)
-        }
-        // UIKit's layout guide distinguishes a bottom-docked keyboard from
-        // floating and split keyboards; SwiftUI's safe area does not.
-        .ignoresSafeArea(.keyboard)
-        .onChange(of: keyboardViewportMetrics) { _, _ in
-            updateRemoteDisplaySizeFromMeasuredContainer()
-        }
-        .onChange(of: keyboardAvoidanceMode) { _, _ in
-            updateRemoteDisplaySizeFromMeasuredContainer()
-        }
-        .onChange(of: keyboardCapture.inputViewsGeneration) { _, _ in
-            updateRemoteDisplaySizeFromMeasuredContainer()
-        }
-        #endif
     }
 
     @ViewBuilder
@@ -524,10 +528,10 @@ public struct RemoteDesktopView: View {
         .animation(.easeOut(duration: 0.15), value: transfers.showsDragOutTarget)
         .animation(.easeOut(duration: 0.2), value: showsFileTransfers)
         .onAppear { updateDragOutTarget(geometry) }
-        .onChange(of: geometry) { _, newGeometry in
+        .onChange(of: geometry) { newGeometry in
             updateDragOutTarget(newGeometry)
         }
-        .onChange(of: transfers.transfers.count) { oldCount, newCount in
+        .onChange(of: transfers.transfers.count) { [oldCount = transfers.transfers.count] newCount in
             if newCount > oldCount { showsFileTransfers = true }
         }
     }
@@ -1006,15 +1010,15 @@ public struct RemoteDesktopView: View {
         viewSize: CGSize,
         framebufferSize: CGSize
     ) -> some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let incremental = value.magnification / lastFallbackMagnification
+        MagnificationGesture()
+            .onChanged { magnification in
+                let incremental = magnification / lastFallbackMagnification
                 viewport.zoom(
                     by: incremental,
-                    around: value.startAnchor.point(in: viewSize),
+                    around: CGPoint(x: viewSize.width / 2, y: viewSize.height / 2),
                     viewSize: viewSize,
                     framebufferSize: framebufferSize)
-                lastFallbackMagnification = value.magnification
+                lastFallbackMagnification = magnification
             }
             .onEnded { _ in
                 lastFallbackMagnification = 1
@@ -1047,7 +1051,8 @@ public struct RemoteDesktopView: View {
 /// as this view's own state, and reading nothing that changes per frame, means
 /// typing only invalidates this zero-sized view.
 private struct VNCCurtainPrompt: View {
-    @Bindable var session: VNCSession
+    var session: VNCSession
+    private var sessionBinding: Binding<VNCSession> { Binding(get: { session }, set: { _ in }) }
     @Binding var isPresented: Bool
     @State private var message = ""
 
@@ -1060,39 +1065,41 @@ private struct VNCCurtainPrompt: View {
     }
 
     var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .allowsHitTesting(false)
-            .alert(
-                String(localized: "Turn On Curtain Mode?", bundle: .module),
-                isPresented: $isPresented
-            ) {
-                TextField(
-                    String(localized: "optional message", bundle: .module),
-                    text: $message)
-                Button(String(localized: "Curtain", bundle: .module)) {
-                    session.setCurtainMode(true, message: message)
-                    message = ""
+        WithPerceptionTracking {
+            Color.clear
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .alert(
+                    String(localized: "Turn On Curtain Mode?", bundle: .module),
+                    isPresented: $isPresented
+                ) {
+                    TextField(
+                        String(localized: "optional message", bundle: .module),
+                        text: $message)
+                    Button(String(localized: "Curtain", bundle: .module)) {
+                        session.setCurtainMode(true, message: message)
+                        message = ""
+                    }
+                    Button(String(localized: "Cancel", bundle: .module), role: .cancel) {
+                        message = ""
+                    }
+                } message: {
+                    Text(String(localized: "The remote computer's own display will be hidden while you keep control. Anyone at that computer sees a lock screen with your message.", bundle: .module))
                 }
-                Button(String(localized: "Cancel", bundle: .module), role: .cancel) {
-                    message = ""
+                .alert(
+                    String(localized: "Curtain Mode Did Not Change", bundle: .module),
+                    isPresented: failureBinding
+                ) {
+                    Button(String(localized: "OK", bundle: .module), role: .cancel) {}
+                } message: {
+                    Text(String(localized: "The remote computer did not confirm the change, so its display may still be visible to anyone nearby.", bundle: .module))
                 }
-            } message: {
-                Text(String(localized: "The remote computer's own display will be hidden while you keep control. Anyone at that computer sees a lock screen with your message.", bundle: .module))
-            }
-            .alert(
-                String(localized: "Curtain Mode Did Not Change", bundle: .module),
-                isPresented: failureBinding
-            ) {
-                Button(String(localized: "OK", bundle: .module), role: .cancel) {}
-            } message: {
-                Text(String(localized: "The remote computer did not confirm the change, so its display may still be visible to anyone nearby.", bundle: .module))
-            }
+        }
     }
 }
 
 private struct VNCClipboardMenu: View {
-    @Bindable var synchronizer: VNCClipboardSynchronizer
+    var synchronizer: VNCClipboardSynchronizer
     let onSharedClipboardUserChange: (@MainActor (Bool) -> Void)?
 
     private var sharedClipboardBinding: Binding<Bool> {
@@ -1106,28 +1113,30 @@ private struct VNCClipboardMenu: View {
     }
 
     var body: some View {
-        Menu {
-            Button {
-                synchronizer.getClipboard()
+        WithPerceptionTracking {
+            Menu {
+                Button {
+                    synchronizer.getClipboard()
+                } label: {
+                    Label(String(localized: "Get Clipboard", bundle: .module), systemImage: "arrow.down.doc")
+                }
+                .disabled(!synchronizer.canGetClipboard)
+
+                Button {
+                    synchronizer.sendClipboard()
+                } label: {
+                    Label(String(localized: "Send Clipboard", bundle: .module), systemImage: "arrow.up.doc")
+                }
+                .disabled(!synchronizer.canSendClipboard)
+
+                Divider()
+
+                Toggle(isOn: sharedClipboardBinding) {
+                    Label(String(localized: "Shared Clipboard", bundle: .module), systemImage: "arrow.triangle.2.circlepath")
+                }
             } label: {
-                Label(String(localized: "Get Clipboard", bundle: .module), systemImage: "arrow.down.doc")
+                Label(String(localized: "Clipboard", bundle: .module), systemImage: "doc.on.clipboard")
             }
-            .disabled(!synchronizer.canGetClipboard)
-
-            Button {
-                synchronizer.sendClipboard()
-            } label: {
-                Label(String(localized: "Send Clipboard", bundle: .module), systemImage: "arrow.up.doc")
-            }
-            .disabled(!synchronizer.canSendClipboard)
-
-            Divider()
-
-            Toggle(isOn: sharedClipboardBinding) {
-                Label(String(localized: "Shared Clipboard", bundle: .module), systemImage: "arrow.triangle.2.circlepath")
-            }
-        } label: {
-            Label(String(localized: "Clipboard", bundle: .module), systemImage: "doc.on.clipboard")
         }
     }
 }
@@ -1302,35 +1311,38 @@ struct HUDButtonChromeModifier: ViewModifier {
 /// Owns the hot standard-framebuffer observation so publishing a new image
 /// does not invalidate the parent view that owns the HUD Menu.
 private struct StandardFramebufferContent: View {
-    @Bindable var session: VNCSession
+    var session: VNCSession
+    private var sessionBinding: Binding<VNCSession> { Binding(get: { session }, set: { _ in }) }
     /// False when the host renders its own connected-but-no-frame prompt.
     let showsWaitingCard: Bool
     let brightnessGain: Double
 
     var body: some View {
-        if let image = session.currentImage {
-            let displayedImage = cropped(image) ?? image
-            Image(decorative: displayedImage, scale: 1)
-                .interpolation(.high)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .overlay {
-                    #if canImport(UIKit) || canImport(AppKit)
-                    VNCEDRImageView(
-                        image: displayedImage,
-                        brightnessGain: brightnessGain)
-                        .allowsHitTesting(false)
-                    #endif
-                }
-        } else if showsWaitingCard, session.connectionState.isConnected {
-            // Handshake finished but no framebuffer content has been
-            // published. The reconnect/failure overlays own the other states.
-            ConnectionStatusCard(
-                title: String(localized: "Waiting for first screen update…", bundle: .module),
-                detail: session.connectingHostLabel,
-                actionLabel: String(localized: "Cancel", bundle: .module),
-                actionRole: .cancel
-            ) { session.disconnect() }
+        WithPerceptionTracking {
+            if let image = session.currentImage {
+                let displayedImage = cropped(image) ?? image
+                Image(decorative: displayedImage, scale: 1)
+                    .interpolation(.high)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .overlay {
+                        #if canImport(UIKit) || canImport(AppKit)
+                        VNCEDRImageView(
+                            image: displayedImage,
+                            brightnessGain: brightnessGain)
+                            .allowsHitTesting(false)
+                        #endif
+                    }
+            } else if showsWaitingCard, session.connectionState.isConnected {
+                // Handshake finished but no framebuffer content has been
+                // published. The reconnect/failure overlays own the other states.
+                ConnectionStatusCard(
+                    title: String(localized: "Waiting for first screen update…", bundle: .module),
+                    detail: session.connectingHostLabel,
+                    actionLabel: String(localized: "Cancel", bundle: .module),
+                    actionRole: .cancel
+                ) { session.disconnect() }
+            }
         }
     }
 

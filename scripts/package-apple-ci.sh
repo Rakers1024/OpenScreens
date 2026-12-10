@@ -26,7 +26,7 @@ verify_binary() {
     test "$minimum" = "$expected_minimum"
 }
 
-verify_binary "$mac_app/Contents/MacOS/OpenScreens" MACOS 15.0
+verify_binary "$mac_app/Contents/MacOS/OpenScreens" MACOS 13.0
 verify_binary "$ios_app/OpenScreens" IOS 17.0
 
 mkdir -p "$work/dmg" "$work/ipa/Payload"

@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 import OpenScreensCore
 
 /// What the user chose to do about an update.
@@ -37,7 +37,7 @@ public protocol UpdateEngine: AnyObject {
 ///
 /// The engine moves it along; the interface only reads it and passes on what
 /// the user chooses.
-@Observable
+@Perceptible
 public final class UpdateModel {
 
     /// A version that can be installed in place of this one.
@@ -111,13 +111,13 @@ public final class UpdateModel {
     /// The version that is running.
     public let currentVersion: String
 
-    @ObservationIgnored private var engine: (any UpdateEngine)?
+    @PerceptionIgnored private var engine: (any UpdateEngine)?
     /// Whether the user has chosen to install the update that is on its
     /// way, so that there is nothing left to ask once it is ready.
-    @ObservationIgnored private var installsWhenReady = false
+    @PerceptionIgnored private var installsWhenReady = false
     /// Whether the user is in the middle of something an update should not
     /// put itself in front of: a session with another computer.
-    @ObservationIgnored public var isBusy: () -> Bool = { false }
+    @PerceptionIgnored public var isBusy: () -> Bool = { false }
 
     /// Mirrors of the engine's settings, so that a switch bound to them
     /// redraws when they change.

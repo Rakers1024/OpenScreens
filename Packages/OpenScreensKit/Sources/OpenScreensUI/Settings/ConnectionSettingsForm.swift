@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -208,7 +209,7 @@ struct ConnectionSettingsForm: View {
                 Text("\(settings.quality.summary) Fit This Display works with a server that has a desktop of its own to resize, such as TigerVNC. A server that shares a real screen keeps that screen's size.")
             }
         }
-        .onChange(of: settings.quality) { _, quality in
+        .onValueChange(of: settings.quality) { _, quality in
             // Keep dependent options valid for the chosen mode.
             if kind.isApple, quality != .highPerformance {
                 settings.resolution = .remote
@@ -217,7 +218,7 @@ struct ConnectionSettingsForm: View {
                 }
             }
         }
-        .onChange(of: settings.displays) { _, layout in
+        .onValueChange(of: settings.displays) { _, layout in
             switch layout {
             case .twoVirtual: settings.resolution = .matchWindow
             case .allCombined: settings.resolution = .remote
@@ -460,25 +461,27 @@ struct SSHKeyPicker: View {
     @Binding var selection: UUID?
 
     var body: some View {
-        if let keys = try? model.sshKeys.keys() {
-            if keys.isEmpty {
-                LabeledContent("Key") {
-                    Text("No keys yet — add one in Settings › SSH Keys")
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Picker("Key", selection: $selection) {
-                    Text("Choose…").tag(UUID?.none)
-                    ForEach(keys) { key in
-                        Text(key.name).tag(UUID?.some(key.id))
+        WithPerceptionTracking {
+            if let keys = try? model.sshKeys.keys() {
+                if keys.isEmpty {
+                    LabeledContent("Key") {
+                        Text("No keys yet — add one in Settings › SSH Keys")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Picker("Key", selection: $selection) {
+                        Text("Choose…").tag(UUID?.none)
+                        ForEach(keys) { key in
+                            Text(key.name).tag(UUID?.some(key.id))
+                        }
                     }
                 }
-            }
-        } else {
-            // Not the same as having none: Settings › SSH Keys says why.
-            LabeledContent("Key") {
-                Text("Your keys could not be read from the keychain")
-                    .foregroundStyle(.secondary)
+            } else {
+                // Not the same as having none: Settings › SSH Keys says why.
+                LabeledContent("Key") {
+                    Text("Your keys could not be read from the keychain")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

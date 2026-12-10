@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import OpenScreensCore
 import QuartzCore
 import RFBProtocol
@@ -157,7 +158,7 @@ public final class RemoteCanvasView: UIView {
     /// Re-runs one of the update passes whenever something it read changes.
     private func track(_ subject: Tracked) {
         guard isTracking else { return }
-        withObservationTracking {
+        withPerceptionTracking {
             switch subject {
             case .layout: applyLayout()
             case .cursor: applyCursor()
@@ -645,7 +646,7 @@ final class VideoRefreshPacer: NSObject {
 /// The toolbar needs to ask the canvas to show the keyboard, and the canvas
 /// needs to know how much of itself the chrome is covering. Both sides talk
 /// to this object instead of to each other.
-@Observable
+@Perceptible
 public final class CanvasBridge {
     /// Height at the bottom of the canvas covered by the on-screen keyboard.
     public internal(set) var keyboardInset: CGFloat = 0
@@ -681,7 +682,7 @@ public final class CanvasBridge {
     /// Whether the trackpad deck is showing under the picture.
     public var isDeckVisible = false
 
-    @ObservationIgnored weak var canvas: RemoteCanvasView?
+    @PerceptionIgnored weak var canvas: RemoteCanvasView?
 
     public init() {}
 

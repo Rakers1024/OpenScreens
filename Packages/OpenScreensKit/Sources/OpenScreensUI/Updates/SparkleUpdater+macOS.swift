@@ -417,7 +417,7 @@ extension SparkleUpdater: SPUUserDriver {
 
     func showUpdateInFocus() {
         model.isShowingDetails = true
-        NSApp.activate()
+        activateOpenScreens()
     }
 }
 

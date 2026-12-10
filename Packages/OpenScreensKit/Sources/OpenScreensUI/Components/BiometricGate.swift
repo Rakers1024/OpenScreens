@@ -1,3 +1,4 @@
+import Perception
 import LocalAuthentication
 import SwiftUI
 
@@ -82,7 +83,7 @@ enum BiometricGate {
 
 /// Whether the app's content is behind its lock. One instance is shared by
 /// every window, so unlocking one unlocks them all.
-@Observable
+@Perceptible
 public final class AppLock {
     public private(set) var isUnlocked: Bool
     public private(set) var isAuthenticating = false
@@ -123,52 +124,57 @@ struct AppLockModifier: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                if model.isLocked {
-                    lockScreen
-                        .transition(.opacity)
-                }
-            }
-            .animation(.smooth(duration: 0.25), value: model.isLocked)
-            .task { await unlockIfNeeded() }
-            #if os(iOS)
-            .onChange(of: scenePhase) { _, phase in
-                switch phase {
-                case .background:
-                    // Lock again once the app has really gone away, not for
-                    // every momentary loss of focus.
-                    if model.settings.requiresAuthentication, model.sessions.sessions.isEmpty {
-                        model.lock.lock()
+        WithPerceptionTracking {
+            let isLocked = model.isLocked
+            content
+                .overlay {
+                    if isLocked {
+                        lockScreen
+                            .transition(.opacity)
                     }
-                case .active:
-                    Task { await unlockIfNeeded() }
-                default:
-                    break
                 }
-            }
-            #endif
+                .animation(.compatibleSmooth(duration: 0.25), value: isLocked)
+                .task { await unlockIfNeeded() }
+                #if os(iOS)
+                .onValueChange(of: scenePhase) { _, phase in
+                    switch phase {
+                    case .background:
+                        // Lock again once the app has really gone away, not for
+                        // every momentary loss of focus.
+                        if model.settings.requiresAuthentication, model.sessions.sessions.isEmpty {
+                            model.lock.lock()
+                        }
+                    case .active:
+                        Task { await unlockIfNeeded() }
+                    default:
+                        break
+                    }
+                }
+                #endif
+        }
     }
 
     private var lockScreen: some View {
-        ZStack {
-            Rectangle()
-                .fill(.regularMaterial)
-                .ignoresSafeArea()
-            VStack(spacing: 18) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 44, weight: .light))
-                    .foregroundStyle(.secondary)
-                Text("OpenScreens Is Locked")
-                    .font(.title2.weight(.semibold))
-                Button(BiometricGate.unlockTitle) {
-                    Task { await unlockIfNeeded() }
+        WithPerceptionTracking {
+            ZStack {
+                Rectangle()
+                    .fill(.regularMaterial)
+                    .ignoresSafeArea()
+                VStack(spacing: 18) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 44, weight: .light))
+                        .foregroundStyle(.secondary)
+                    Text("OpenScreens Is Locked")
+                        .font(.title2.weight(.semibold))
+                    Button(BiometricGate.unlockTitle) {
+                        Task { await unlockIfNeeded() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(model.lock.isAuthenticating)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(model.lock.isAuthenticating)
+                .padding(32)
             }
-            .padding(32)
         }
     }
 

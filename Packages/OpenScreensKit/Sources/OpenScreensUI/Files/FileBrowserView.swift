@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -41,102 +42,104 @@ public struct FileBrowserView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Group {
-                if let browser {
-                    content(browser)
-                } else {
-                    ProgressView()
+        WithPerceptionTracking {
+            NavigationStack {
+                Group {
+                    if let browser {
+                        content(browser)
+                    } else {
+                        ProgressView()
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(title)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar { toolbar }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle(title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { toolbar }
-        }
-        .task {
-            guard browser == nil else { return }
-            let browser = FileBrowser(
-                computer: computer, credentials: model.credentials,
-                sshKeys: model.sshKeys, knownHosts: model.knownHosts)
-            self.browser = browser
-            browser.start()
-        }
-        .onDisappear {
-            browser?.close()
-        }
-        .fileImporter(
-            isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } }),
-            allowedContentTypes: picker == .downloadDestination ? [.folder] : [.item, .folder],
-            allowsMultipleSelection: picker == .upload
-        ) { result in
-            let purpose = picker
-            picker = nil
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            switch purpose {
-            case .upload: requestUpload(urls)
-            case .downloadDestination:
-                browser?.download(pendingDownload, to: urls[0])
-                pendingDownload = []
-            case nil: break
+            .task {
+                guard browser == nil else { return }
+                let browser = FileBrowser(
+                    computer: computer, credentials: model.credentials,
+                    sshKeys: model.sshKeys, knownHosts: model.knownHosts)
+                self.browser = browser
+                browser.start()
             }
-        }
-        .alert(
-            namingTitle,
-            isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
-            presenting: naming
-        ) { purpose in
-            TextField("Name", text: $nameText)
-                .autocorrectionDisabled()
-            Button(purpose.id == "new" ? "Create" : "Rename") {
+            .onDisappear {
+                browser?.close()
+            }
+            .fileImporter(
+                isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } }),
+                allowedContentTypes: picker == .downloadDestination ? [.folder] : [.item, .folder],
+                allowsMultipleSelection: picker == .upload
+            ) { result in
+                let purpose = picker
+                picker = nil
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
                 switch purpose {
-                case .newFolder: browser?.makeFolder(named: nameText)
-                case .rename(let item): browser?.rename(item, to: nameText)
+                case .upload: requestUpload(urls)
+                case .downloadDestination:
+                    browser?.download(pendingDownload, to: urls[0])
+                    pendingDownload = []
+                case nil: break
                 }
             }
-            Button("Cancel", role: .cancel) {}
-        }
-        .confirmationDialog(
-            deletionTitle,
-            isPresented: Binding(get: { !doomed.isEmpty }, set: { if !$0 { doomed = [] } }),
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                browser?.delete(doomed)
-                selection = []
-                doomed = []
+            .alert(
+                namingTitle,
+                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+                presenting: naming
+            ) { purpose in
+                TextField("Name", text: $nameText)
+                    .autocorrectionDisabled()
+                Button(purpose.id == "new" ? "Create" : "Rename") {
+                    switch purpose {
+                    case .newFolder: browser?.makeFolder(named: nameText)
+                    case .rename(let item): browser?.rename(item, to: nameText)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This deletes them from \(computer.displayName) for good. Folders are deleted with everything in them.")
-        }
-        .confirmationDialog(
-            replacementTitle,
-            isPresented: Binding(get: { !pendingUpload.isEmpty }, set: { if !$0 { pendingUpload = [] } }),
-            titleVisibility: .visible
-        ) {
-            Button("Replace", role: .destructive) {
-                browser?.upload(pendingUpload)
-                pendingUpload = []
+            .confirmationDialog(
+                deletionTitle,
+                isPresented: Binding(get: { !doomed.isEmpty }, set: { if !$0 { doomed = [] } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    browser?.delete(doomed)
+                    selection = []
+                    doomed = []
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This deletes them from \(computer.displayName) for good. Folders are deleted with everything in them.")
             }
-            Button("Skip Those") {
-                let taken = Set(browser?.conflicts(for: pendingUpload) ?? [])
-                browser?.upload(pendingUpload.filter { !taken.contains($0.lastPathComponent) })
-                pendingUpload = []
+            .confirmationDialog(
+                replacementTitle,
+                isPresented: Binding(get: { !pendingUpload.isEmpty }, set: { if !$0 { pendingUpload = [] } }),
+                titleVisibility: .visible
+            ) {
+                Button("Replace", role: .destructive) {
+                    browser?.upload(pendingUpload)
+                    pendingUpload = []
+                }
+                Button("Skip Those") {
+                    let taken = Set(browser?.conflicts(for: pendingUpload) ?? [])
+                    browser?.upload(pendingUpload.filter { !taken.contains($0.lastPathComponent) })
+                    pendingUpload = []
+                }
+                Button("Cancel", role: .cancel) {}
             }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert(
-            "Files",
-            isPresented: Binding(
-                get: { browser?.errorMessage != nil },
-                set: { if !$0 { browser?.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(browser?.errorMessage ?? "")
+            .alert(
+                "Files",
+                isPresented: Binding(
+                    get: { browser?.errorMessage != nil },
+                    set: { if !$0 { browser?.errorMessage = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(browser?.errorMessage ?? "")
+            }
         }
     }
 
@@ -174,7 +177,7 @@ public struct FileBrowserView: View {
             .frame(maxWidth: 380)
             .padding(24)
         case .failed(let message):
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Couldn't Show the Files", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(message)
@@ -215,7 +218,7 @@ public struct FileBrowserView: View {
                 Label(note, systemImage: "eye.slash")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .selectionDisabled()
+                    .disableNoteSelection()
             }
         }
         #if os(macOS)
@@ -235,13 +238,13 @@ public struct FileBrowserView: View {
         }
         .overlay {
             if browser.items.isEmpty, browser.unlistedCount == 0, !browser.isLoading {
-                ContentUnavailableView(
+                EmptyContent(
                     "Nothing Here",
                     systemImage: "folder",
                     description: Text("Drop files here, or choose Upload, to copy them to this folder."))
             }
         }
-        .onChange(of: browser.path) {
+        .onValueChange(of: browser.path) {
             selection = []
         }
     }
@@ -400,45 +403,47 @@ private struct TransferList: View {
     let browser: FileBrowser
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Transfers")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                if browser.transfers.contains(where: { !$0.isActive }) {
-                    Button("Clear Finished") {
-                        browser.clearFinishedTransfers()
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.callout)
-                }
-            }
-            ForEach(browser.transfers.suffix(4)) { transfer in
-                HStack(spacing: 10) {
-                    Image(systemName: transfer.isUpload ? "arrow.up" : "arrow.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 16)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(transfer.name)
-                            .font(.callout)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        status(for: transfer)
-                    }
-                    if transfer.isActive {
-                        Button("Stop", systemImage: "xmark.circle.fill") {
-                            browser.cancel(transfer.id)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Transfers")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if browser.transfers.contains(where: { !$0.isActive }) {
+                        Button("Clear Finished") {
+                            browser.clearFinishedTransfers()
                         }
-                        .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                    }
+                }
+                ForEach(browser.transfers.suffix(4)) { transfer in
+                    HStack(spacing: 10) {
+                        Image(systemName: transfer.isUpload ? "arrow.up" : "arrow.down")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(transfer.name)
+                                .font(.callout)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            status(for: transfer)
+                        }
+                        if transfer.isActive {
+                            Button("Stop", systemImage: "xmark.circle.fill") {
+                                browser.cancel(transfer.id)
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     @ViewBuilder
@@ -573,5 +578,16 @@ private struct FileSignInCard: View {
     private func submit() {
         guard canSubmit else { return }
         onSubmit(username, password, remember)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func disableNoteSelection() -> some View {
+        if #available(macOS 14, iOS 17, *) {
+            selectionDisabled()
+        } else {
+            allowsHitTesting(false)
+        }
     }
 }

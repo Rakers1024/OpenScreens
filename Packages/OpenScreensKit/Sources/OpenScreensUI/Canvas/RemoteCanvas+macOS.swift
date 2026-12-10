@@ -1,4 +1,5 @@
 #if os(macOS)
+import Perception
 import AppKit
 import OpenScreensCore
 import QuartzCore
@@ -160,7 +161,7 @@ public final class RemoteCanvasView: NSView {
     /// Re-runs one of the update passes whenever something it read changes.
     private func track(_ subject: Tracked) {
         guard isTracking else { return }
-        withObservationTracking {
+        withPerceptionTracking {
             switch subject {
             case .layout: applyLayout()
             case .cursor: applyCursor()

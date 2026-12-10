@@ -7,7 +7,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [
         .iOS(.v17),
-        .macOS(.v15),
+        .macOS(.v13),
     ],
     products: [
         .library(name: "rootshellVNC", targets: ["rootshellVNC"]),
@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "RFBRendering", targets: ["RFBRendering"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/pointfreeco/swift-perception", exact: "2.0.10"),
         // Later swift-system releases require macOS and iOS 26.
         .package(url: "https://github.com/apple/swift-system.git", exact: "1.6.1"),
         // Keep SwiftNIO buildable on the fallback Xcode 26 runner.
@@ -66,7 +67,10 @@ let package = Package(
         // MARK: - rootshellVNC (public API facade, SwiftUI views, input handling)
         .target(
             name: "rootshellVNC",
-            dependencies: ["RFBProtocol", "RFBTransport", "RFBRendering"],
+            dependencies: [
+                "RFBProtocol", "RFBTransport", "RFBRendering",
+                .product(name: "Perception", package: "swift-perception"),
+            ],
             resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

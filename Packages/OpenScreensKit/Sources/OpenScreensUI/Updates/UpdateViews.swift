@@ -1,3 +1,4 @@
+import Perception
 #if os(macOS)
 import AppKit
 #endif
@@ -34,8 +35,10 @@ private struct UpdateBannerInset: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         content.safeAreaInset(edge: .top, spacing: 0) {
-            UpdateBanner()
-                .animation(.snappy, value: model.updates.phase.release?.version)
+            WithPerceptionTracking {
+                UpdateBanner()
+                    .animation(.compatibleSnappy(), value: model.updates.phase.release?.version)
+            }
         }
         #else
         content
@@ -47,26 +50,29 @@ private struct UpdateNotices: ViewModifier {
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        @Bindable var updates = model.updates
-        content
-            #if os(macOS)
-            .sheet(isPresented: $updates.isShowingDetails) {
-                UpdateSheet()
-                    .environment(model)
-            }
-            #endif
-            .sheet(isPresented: Binding(
-                get: { !model.whatsNew.isEmpty },
-                set: { if !$0 { model.dismissWhatsNew() } })
-            ) {
-                WhatsNewSheet(entries: model.whatsNew) {
-                    model.dismissWhatsNew()
+        WithPerceptionTracking {
+            @CompatibleBindable var updates = model.updates
+            let entries = model.whatsNew
+            content
+                #if os(macOS)
+                .sheet(isPresented: $updates.isShowingDetails) {
+                    UpdateSheet()
+                        .environment(model)
                 }
-                .environment(model)
-            }
-            .task {
-                model.prepareWhatsNew()
-            }
+                #endif
+                .sheet(isPresented: Binding(
+                    get: { !entries.isEmpty },
+                    set: { if !$0 { model.dismissWhatsNew() } })
+                ) {
+                    WhatsNewSheet(entries: entries) {
+                        model.dismissWhatsNew()
+                    }
+                    .environment(model)
+                }
+                .task {
+                    model.prepareWhatsNew()
+                }
+        }
     }
 }
 
@@ -158,26 +164,28 @@ struct UpdateBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let updates = model.updates
-        if updates.phase.release != nil {
-            UpdateBannerContent()
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background {
-                    UpdateBannerMaterial()
-                        .overlay(Color.accentColor.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                }
-                .contentShape(.rect)
-                .onTapGesture {
-                    updates.showDetails()
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
+        WithPerceptionTracking {
+            let updates = model.updates
+            if updates.phase.release != nil {
+                UpdateBannerContent()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background {
+                        UpdateBannerMaterial()
+                            .overlay(Color.accentColor.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                    }
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        updates.showDetails()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+            }
         }
     }
 }
@@ -201,22 +209,24 @@ struct UpdateBannerContent: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let updates = model.updates
-        if let release = updates.phase.release {
-            HStack(spacing: 12) {
-                Image(systemName: symbol(for: updates.phase))
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .symbolRenderingMode(.hierarchical)
+        WithPerceptionTracking {
+            let updates = model.updates
+            if let release = updates.phase.release {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol(for: updates.phase))
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                        .symbolRenderingMode(.hierarchical)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(UpdateWording.title(for: updates.phase, release: release))
-                        .font(.callout.weight(.semibold))
-                    detail(for: updates.phase)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(UpdateWording.title(for: updates.phase, release: release))
+                            .font(.callout.weight(.semibold))
+                        detail(for: updates.phase)
+                    }
+
+                    Spacer(minLength: 12)
+                    actions(for: updates.phase)
                 }
-
-                Spacer(minLength: 12)
-                actions(for: updates.phase)
             }
         }
     }
@@ -293,31 +303,33 @@ struct UpdateSheet: View {
     }
 
     var body: some View {
-        let updates = model.updates
-        Group {
-            if let release = updates.phase.release {
-                VStack(spacing: 0) {
-                    header(release, phase: updates.phase)
-                    Divider()
-                    ScrollView {
-                        notes(release)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 18)
+        WithPerceptionTracking {
+            let updates = model.updates
+            Group {
+                if let release = updates.phase.release {
+                    VStack(spacing: 0) {
+                        header(release, phase: updates.phase)
+                        Divider()
+                        ScrollView {
+                            notes(release)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 18)
+                        }
+                        Divider()
+                        footer(updates.phase)
+                            .padding(16)
                     }
-                    Divider()
-                    footer(updates.phase)
-                        .padding(16)
+                    .frame(width: 560, height: 580)
+                } else {
+                    answer(updates.phase)
+                        .padding(28)
+                        .frame(width: 400)
                 }
-                .frame(width: 560, height: 580)
-            } else {
-                answer(updates.phase)
-                    .padding(28)
-                    .frame(width: 400)
             }
+            // Whatever is going on is not stopped by closing the sheet with
+            // Escape; an update that is waiting stays in the notice.
+            .interactiveDismissDisabled(false)
         }
-        // Whatever is going on is not stopped by closing the sheet with
-        // Escape; an update that is waiting stays in the notice.
-        .interactiveDismissDisabled(false)
     }
 
     private func header(_ release: UpdateModel.Release, phase: UpdateModel.Phase) -> some View {
@@ -505,61 +517,63 @@ struct UpdatesSettingsPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var updates = model.updates
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    AppIconImage(size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(UpdateWording.status(for: updates.phase, current: updates.currentVersion))
-                            .font(.body.weight(.medium))
-                        Text(UpdateWording.lastChecked(updates.lastCheckDate))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+        WithPerceptionTracking {
+            @CompatibleBindable var updates = model.updates
+            Form {
+                Section {
+                    HStack(spacing: 14) {
+                        AppIconImage(size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(UpdateWording.status(for: updates.phase, current: updates.currentVersion))
+                                .font(.body.weight(.medium))
+                            Text(UpdateWording.lastChecked(updates.lastCheckDate))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if updates.canShowDetails {
+                            Button("Show Update…") {
+                                updates.showDetails()
+                            }
+                            .buttonStyle(.borderedProminent)
+                        } else if updates.phase.release != nil {
+                            // Being installed: there is nothing to do but wait.
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Button("Check Now") {
+                                updates.checkNow()
+                            }
+                            .disabled(!updates.canCheck)
+                        }
                     }
-                    Spacer()
-                    if updates.canShowDetails {
-                        Button("Show Update…") {
-                            updates.showDetails()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else if updates.phase.release != nil {
-                        // Being installed: there is nothing to do but wait.
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Button("Check Now") {
-                            updates.checkNow()
-                        }
-                        .disabled(!updates.canCheck)
+                    .padding(.vertical, 4)
+                }
+
+                Section {
+                    Toggle("Check for Updates Automatically", isOn: $updates.checksAutomatically)
+                    Toggle("Install Updates Automatically", isOn: $updates.installsAutomatically)
+                        .disabled(!updates.checksAutomatically)
+                } footer: {
+                    Text("OpenScreens looks once a day at the project's releases on GitHub, and nowhere else. An update is checked against the project's signing key before it is installed. Installed automatically, an update is put in place when you next quit.")
+                }
+
+                Section {
+                    Link(destination: AppLinks.releases) {
+                        Label("Every Release and What Changed", systemImage: "list.bullet.rectangle")
                     }
                 }
-                .padding(.vertical, 4)
             }
-
-            Section {
-                Toggle("Check for Updates Automatically", isOn: $updates.checksAutomatically)
-                Toggle("Install Updates Automatically", isOn: $updates.installsAutomatically)
-                    .disabled(!updates.checksAutomatically)
-            } footer: {
-                Text("OpenScreens looks once a day at the project's releases on GitHub, and nowhere else. An update is checked against the project's signing key before it is installed. Installed automatically, an update is put in place when you next quit.")
+            .formStyle(.grouped)
+            // The sheet belongs to the library window. Asked for from here, it
+            // is shown here, so that the answer is not behind this window.
+            .sheet(isPresented: Binding(
+                get: { updates.isShowingDetails && updates.phase.isAnAnswer },
+                set: { if !$0 { updates.dismiss() } })
+            ) {
+                UpdateSheet()
+                    .environment(model)
             }
-
-            Section {
-                Link(destination: AppLinks.releases) {
-                    Label("Every Release and What Changed", systemImage: "list.bullet.rectangle")
-                }
-            }
-        }
-        .formStyle(.grouped)
-        // The sheet belongs to the library window. Asked for from here, it
-        // is shown here, so that the answer is not behind this window.
-        .sheet(isPresented: Binding(
-            get: { updates.isShowingDetails && updates.phase.isAnAnswer },
-            set: { if !$0 { updates.dismiss() } })
-        ) {
-            UpdateSheet()
-                .environment(model)
         }
     }
 }

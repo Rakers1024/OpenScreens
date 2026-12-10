@@ -261,20 +261,20 @@ public struct KeyboardInputHandler {
     /// - Parameter key: The key equivalent to convert.
     /// - Returns: The corresponding X11 keysym value.
     public nonisolated static func keysymForKeyEquivalent(_ key: KeyEquivalent) -> UInt32 {
-        switch key {
-        case .return:               return keysymReturn
-        case .tab:                  return keysymTab
-        case .delete:               return keysymBackspace
-        case .deleteForward:        return keysymDelete
-        case .escape:               return keysymEscape
-        case .upArrow:              return keysymUp
-        case .downArrow:            return keysymDown
-        case .leftArrow:            return keysymLeft
-        case .rightArrow:           return keysymRight
-        case .home:                 return keysymHome
-        case .end:                  return keysymEnd
-        case .pageUp:               return keysymPageUp
-        case .pageDown:             return keysymPageDown
+        switch key.character {
+        case KeyEquivalent.return.character:               return keysymReturn
+        case KeyEquivalent.tab.character:                  return keysymTab
+        case KeyEquivalent.delete.character:               return keysymBackspace
+        case KeyEquivalent.deleteForward.character:        return keysymDelete
+        case KeyEquivalent.escape.character:               return keysymEscape
+        case KeyEquivalent.upArrow.character:              return keysymUp
+        case KeyEquivalent.downArrow.character:            return keysymDown
+        case KeyEquivalent.leftArrow.character:            return keysymLeft
+        case KeyEquivalent.rightArrow.character:           return keysymRight
+        case KeyEquivalent.home.character:                 return keysymHome
+        case KeyEquivalent.end.character:                  return keysymEnd
+        case KeyEquivalent.pageUp.character:               return keysymPageUp
+        case KeyEquivalent.pageDown.character:             return keysymPageDown
         default:
             return keysymForCharacter(key.character)
         }

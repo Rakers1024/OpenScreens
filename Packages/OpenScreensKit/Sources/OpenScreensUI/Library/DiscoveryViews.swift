@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -7,13 +8,15 @@ struct NearbyContent: View {
     let searchText: String
 
     var body: some View {
-        let computers = model.nearbyComputers.filter { $0.matches(searchText) }
-        if !computers.isEmpty {
-            DiscoveredList(computers: computers)
-        } else if !searchText.isEmpty {
-            ContentUnavailableView.search(text: searchText)
-        } else {
-            emptyState
+        WithPerceptionTracking {
+            let computers = model.nearbyComputers.filter { $0.matches(searchText) }
+            if !computers.isEmpty {
+                DiscoveredList(computers: computers)
+            } else if !searchText.isEmpty {
+                EmptyContent.search(text: searchText)
+            } else {
+                emptyState
+            }
         }
     }
 
@@ -21,7 +24,7 @@ struct NearbyContent: View {
     private var emptyState: some View {
         switch model.nearby.state {
         case .denied:
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Local Network Access Is Off", systemImage: "network.slash")
             } description: {
                 Text("OpenScreens needs access to your local network to find computers on it. You can still connect by typing an address.")
@@ -32,7 +35,7 @@ struct NearbyContent: View {
                 .buttonStyle(.bordered)
             }
         case .failed(let message):
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Couldn't Look for Computers", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(message)
@@ -43,9 +46,8 @@ struct NearbyContent: View {
                 .buttonStyle(.bordered)
             }
         case .idle, .searching:
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Looking for Computers", systemImage: "dot.radiowaves.left.and.right")
-                    .symbolEffect(.variableColor.iterative, options: .repeating)
             } description: {
                 Text("Macs with Screen Sharing turned on, and other computers running a VNC server, appear here when they are on the same network.")
             }
@@ -59,18 +61,20 @@ struct TailscaleContent: View {
     let searchText: String
 
     var body: some View {
-        let computers = model.tailnetComputers.filter { $0.matches(searchText) }
-        Group {
-            if !computers.isEmpty {
-                DiscoveredList(computers: computers)
-            } else if !searchText.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            } else {
-                emptyState
+        WithPerceptionTracking {
+            let computers = model.tailnetComputers.filter { $0.matches(searchText) }
+            Group {
+                if !computers.isEmpty {
+                    DiscoveredList(computers: computers)
+                } else if !searchText.isEmpty {
+                    EmptyContent.search(text: searchText)
+                } else {
+                    emptyState
+                }
             }
-        }
-        .task {
-            await model.tailscale.refresh()
+            .task {
+                await model.tailscale.refresh()
+            }
         }
     }
 
@@ -78,7 +82,7 @@ struct TailscaleContent: View {
     private var emptyState: some View {
         switch model.tailscale.state {
         case .failed(let message):
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Couldn't Reach Tailscale", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(message)
@@ -89,18 +93,17 @@ struct TailscaleContent: View {
                 .buttonStyle(.bordered)
             }
         case .loading:
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Loading Your Tailnet", systemImage: "point.3.connected.trianglepath.dotted")
-                    .symbolEffect(.pulse, options: .repeating)
             }
         case .notConfigured:
-            ContentUnavailableView {
+            EmptyContent {
                 Label("Tailscale Is Not Set Up", systemImage: "point.3.connected.trianglepath.dotted")
             } description: {
                 Text("Add an access token in Settings to list the computers in your tailnet.")
             }
         case .ready:
-            ContentUnavailableView {
+            EmptyContent {
                 Label("No Computers to Connect To", systemImage: "point.3.connected.trianglepath.dotted")
             } description: {
                 Text(model.settings.hidesOfflineTailscaleDevices
@@ -119,32 +122,34 @@ private struct DiscoveredList: View {
     let computers: [DiscoveredComputer]
 
     var body: some View {
-        switch model.settings.libraryLayout {
-        case .grid:
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
+        WithPerceptionTracking {
+            switch model.settings.libraryLayout {
+            case .grid:
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(computers) { computer in
+                            DiscoveredCard(computer: computer, saved: model.savedComputer(for: computer))
+                                #if os(macOS)
+                                .onTapGesture(count: 2) { connect(computer) }
+                                #else
+                                .onTapGesture { connect(computer) }
+                                #endif
+                                .contextMenu { menu(for: computer) }
+                        }
+                    }
+                    .padding(16)
+                }
+            case .list:
+                List {
                     ForEach(computers) { computer in
-                        DiscoveredCard(computer: computer, saved: model.savedComputer(for: computer))
+                        DiscoveredRow(computer: computer, saved: model.savedComputer(for: computer))
+                            .contextMenu { menu(for: computer) }
                             #if os(macOS)
                             .onTapGesture(count: 2) { connect(computer) }
                             #else
                             .onTapGesture { connect(computer) }
                             #endif
-                            .contextMenu { menu(for: computer) }
                     }
-                }
-                .padding(16)
-            }
-        case .list:
-            List {
-                ForEach(computers) { computer in
-                    DiscoveredRow(computer: computer, saved: model.savedComputer(for: computer))
-                        .contextMenu { menu(for: computer) }
-                        #if os(macOS)
-                        .onTapGesture(count: 2) { connect(computer) }
-                        #else
-                        .onTapGesture { connect(computer) }
-                        #endif
                 }
             }
         }
@@ -200,46 +205,48 @@ private struct DiscoveredCard: View {
     @State private var isHovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ComputerArtwork(
-                computer: saved ?? computer.template(defaults: model.settings.defaultConnection),
-                showsPreview: saved != nil && model.settings.savesSessionPreviews,
-                symbolName: computer.symbolName)
-                .aspectRatio(16 / 10, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 16, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    DiscoveredStatus(computer: computer, saved: saved)
-                        .background(.regularMaterial, in: Capsule())
-                        .padding(8)
-                }
-                .saturation(computer.isOnline ? 1 : 0.2)
-                .opacity(computer.isOnline ? 1 : 0.7)
-                .shadow(color: .black.opacity(isHovering ? 0.22 : 0.12), radius: isHovering ? 14 : 8, y: 4)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 10) {
+                ComputerArtwork(
+                    computer: saved ?? computer.template(defaults: model.settings.defaultConnection),
+                    showsPreview: saved != nil && model.settings.savesSessionPreviews,
+                    symbolName: computer.symbolName)
+                    .aspectRatio(16 / 10, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 16, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        DiscoveredStatus(computer: computer, saved: saved)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(8)
+                    }
+                    .saturation(computer.isOnline ? 1 : 0.2)
+                    .opacity(computer.isOnline ? 1 : 0.7)
+                    .shadow(color: .black.opacity(isHovering ? 0.22 : 0.12), radius: isHovering ? 14 : 8, y: 4)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(saved?.displayName ?? computer.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(computer.subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(saved?.displayName ?? computer.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(computer.subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)
+            .padding(8)
+            .contentShape(.rect(cornerRadius: 22, style: .continuous))
+            .scaleEffect(isHovering ? 1.015 : 1)
+            .animation(.compatibleSmooth(duration: 0.18), value: isHovering)
+            .onHover { isHovering = $0 }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(accessibilityText)
+            .accessibilityAddTraits(.isButton)
         }
-        .padding(8)
-        .contentShape(.rect(cornerRadius: 22, style: .continuous))
-        .scaleEffect(isHovering ? 1.015 : 1)
-        .animation(.smooth(duration: 0.18), value: isHovering)
-        .onHover { isHovering = $0 }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityText)
-        .accessibilityAddTraits(.isButton)
     }
 
     private var accessibilityText: String {

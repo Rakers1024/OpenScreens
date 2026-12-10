@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 import RFBProtocol
 import RFBTransport
 import UniformTypeIdentifiers
@@ -57,7 +57,7 @@ private struct UploadInterrupted: Error {}
 /// remote screen; downloads start when a drag on the Mac is released over
 /// the host's download target (``dragOutTarget``).
 @MainActor
-@Observable
+@Perceptible
 public final class VNCFileTransferController {
     public private(set) var transfers: [VNCFileTransfer] = []
     public private(set) var canUpload = false
@@ -81,17 +81,17 @@ public final class VNCFileTransferController {
         }
     }
 
-    @ObservationIgnored weak var session: VNCSession?
-    @ObservationIgnored private var nextSessionID: UInt32 = 0
-    @ObservationIgnored private var lastHandle: UInt32 = 0
-    @ObservationIgnored private var uploads: [UUID: UploadJob] = [:]
-    @ObservationIgnored private var downloads: [UUID: DownloadJob] = [:]
-    @ObservationIgnored private var owners: [UInt32: UUID] = [:]
-    @ObservationIgnored private var activeUploadDrag: UUID?
-    @ObservationIgnored private var lastUploadDragPoint: (x: UInt16, y: UInt16) = (0, 0)
+    @PerceptionIgnored weak var session: VNCSession?
+    @PerceptionIgnored private var nextSessionID: UInt32 = 0
+    @PerceptionIgnored private var lastHandle: UInt32 = 0
+    @PerceptionIgnored private var uploads: [UUID: UploadJob] = [:]
+    @PerceptionIgnored private var downloads: [UUID: DownloadJob] = [:]
+    @PerceptionIgnored private var owners: [UInt32: UUID] = [:]
+    @PerceptionIgnored private var activeUploadDrag: UUID?
+    @PerceptionIgnored private var lastUploadDragPoint: (x: UInt16, y: UInt16) = (0, 0)
     /// When the last drag-out request was sent; replies after the deadline are ignored.
-    @ObservationIgnored private var pendingDragOut: ContinuousClock.Instant?
-    @ObservationIgnored private var pressPoint: (x: UInt16, y: UInt16)?
+    @PerceptionIgnored private var pendingDragOut: ContinuousClock.Instant?
+    @PerceptionIgnored private var pressPoint: (x: UInt16, y: UInt16)?
 
     static let dragThreshold = 16
     static let dropTimeout: Duration = .seconds(20)

@@ -1,4 +1,4 @@
-import Observation
+import Perception
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -85,7 +85,7 @@ public struct VNCKeyboardInputViews {
 /// Container applications can retain one controller per VNC tab and use it to
 /// implement an escape shortcut without duplicating keyboard state.
 @MainActor
-@Observable
+@Perceptible
 public final class VNCKeyboardCapture {
     public private(set) var isCaptured: Bool
 
@@ -105,7 +105,7 @@ public final class VNCKeyboardCapture {
     /// Called when the remote input responder receives a shortcut reserved by
     /// its container. The container chooses exactly one destination according
     /// to ``routesReservedHostShortcutsToVNC``.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var onReservedHostShortcut: (@MainActor (VNCHostKeyboardShortcut) -> Void)?
 
     public var hasReservedHostShortcuts: Bool {

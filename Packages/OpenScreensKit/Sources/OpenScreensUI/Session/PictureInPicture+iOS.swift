@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import AVFoundation
 import AVKit
 import OpenScreensCore
@@ -25,7 +26,7 @@ import rootshellVNC
 ///
 /// The window closes when the app is in front again, and stays up while
 /// the session reconnects.
-@MainActor @Observable
+@MainActor @Perceptible
 final class PictureInPicture: NSObject {
     /// Whether this device can show Picture in Picture at all.
     static var isSupported: Bool {
@@ -37,12 +38,12 @@ final class PictureInPicture: NSObject {
     private(set) var isActive = false
 
     /// How often the window is drawn.
-    @ObservationIgnored var frameRate = PictureInPictureFrameRate.fifteen {
+    @PerceptionIgnored var frameRate = PictureInPictureFrameRate.fifteen {
         didSet { followFrames() }
     }
 
     /// Whether leaving the app during the session takes the screen along.
-    @ObservationIgnored var startsAutomatically = false {
+    @PerceptionIgnored var startsAutomatically = false {
         didSet {
             controller?.canStartPictureInPictureAutomaticallyFromInline = startsAutomatically
             followFrames()
@@ -51,26 +52,26 @@ final class PictureInPicture: NSObject {
 
     /// What the system shows. It has to be in a window for Picture in
     /// Picture to start from it; ``PictureInPictureLayer`` puts it there.
-    @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
+    @PerceptionIgnored let layer = AVSampleBufferDisplayLayer()
 
-    @ObservationIgnored private weak var session: RemoteSession?
-    @ObservationIgnored private var controller: AVPictureInPictureController?
-    @ObservationIgnored private var feed: PictureInPictureFeed?
+    @PerceptionIgnored private weak var session: RemoteSession?
+    @PerceptionIgnored private var controller: AVPictureInPictureController?
+    @PerceptionIgnored private var feed: PictureInPictureFeed?
     /// The last two pictures given to the layer. The system reads a surface
     /// for a short while after the next one has replaced it, and a surface
     /// let go of could be written again before then.
-    @ObservationIgnored private var given: [CVPixelBuffer] = []
+    @PerceptionIgnored private var given: [CVPixelBuffer] = []
     /// Whether the session is on screen and connected.
-    @ObservationIgnored private var isPrepared = false
+    @PerceptionIgnored private var isPrepared = false
     /// Whether the app is in the background, from when it went until it
     /// comes back to the front.
-    @ObservationIgnored private var isAppInBackground = UIApplication.shared.applicationState == .background
+    @PerceptionIgnored private var isAppInBackground = UIApplication.shared.applicationState == .background
     /// Whether the app has been in the background since it was last active.
-    @ObservationIgnored private var wasInBackground = false
+    @PerceptionIgnored private var wasInBackground = false
     /// Whether the window has the audio session active, which keeps the app
     /// running behind it.
-    @ObservationIgnored private var holdsAudioSession = false
-    @ObservationIgnored private var lifecycleTasks: [Task<Void, Never>] = []
+    @PerceptionIgnored private var holdsAudioSession = false
+    @PerceptionIgnored private var lifecycleTasks: [Task<Void, Never>] = []
     /// When the session came on screen, on the host's clock: where the
     /// window's time range starts. The system asks for that range on
     /// threads of its own.

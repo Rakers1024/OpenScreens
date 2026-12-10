@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import OpenScreensCore
 import SwiftUI
 import UIKit
@@ -12,7 +13,7 @@ import UIKit
 /// everything to read and answer — signing in, a computer that could not be
 /// reached — stays on it.
 @MainActor
-@Observable
+@Perceptible
 public final class ExternalDisplay {
     public static let shared = ExternalDisplay()
 

@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 
 /// Finds computers on the local network that offer screen sharing.
 ///
@@ -13,7 +13,7 @@ import Observation
 /// the local network was denied — which is how a permission the user has
 /// just granted in Settings gets noticed.
 @MainActor
-@Observable
+@Perceptible
 public final class NearbyBrowser {
 
     public enum State: Equatable, Sendable {
@@ -39,15 +39,15 @@ public final class NearbyBrowser {
     public nonisolated static let bonjourServiceTypes: [String] =
         BonjourServiceType.allCases.map(\.rawValue)
 
-    @ObservationIgnored private let makeSearch: @MainActor () -> any NearbySearch
-    @ObservationIgnored private let firstRetryDelay: Duration
-    @ObservationIgnored private let longestRetryDelay: Duration
+    @PerceptionIgnored private let makeSearch: @MainActor () -> any NearbySearch
+    @PerceptionIgnored private let firstRetryDelay: Duration
+    @PerceptionIgnored private let longestRetryDelay: Duration
 
-    @ObservationIgnored private var session: Session?
-    @ObservationIgnored private var sessionBegan: ContinuousClock.Instant?
-    @ObservationIgnored private var retry: Task<Void, Never>?
+    @PerceptionIgnored private var session: Session?
+    @PerceptionIgnored private var sessionBegan: ContinuousClock.Instant?
+    @PerceptionIgnored private var retry: Task<Void, Never>?
     /// How long the next retry waits. Grows while failures keep coming.
-    @ObservationIgnored private(set) var retryDelay: Duration
+    @PerceptionIgnored private(set) var retryDelay: Duration
 
     public convenience init() {
         self.init(makeSearch: { NearbyEngine() })

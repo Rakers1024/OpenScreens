@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -60,20 +61,22 @@ struct ComputerArtwork: View {
     var symbolName: String?
 
     var body: some View {
-        let previews = model?.previews ?? .shared
-        let preview = showsPreview ? previews.image(for: computer.id) : nil
-        Color.clear.overlay {
-            if let preview {
-                Image(decorative: preview, scale: 1)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                placeholder
+        WithPerceptionTracking {
+            let previews = model?.previews ?? .shared
+            let preview = showsPreview ? previews.image(for: computer.id) : nil
+            Color.clear.overlay {
+                if let preview {
+                    Image(decorative: preview, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    placeholder
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
     }
 
     private var placeholder: some View {

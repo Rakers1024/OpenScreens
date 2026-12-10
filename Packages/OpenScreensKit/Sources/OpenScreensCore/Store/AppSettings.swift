@@ -1,12 +1,12 @@
+import Perception
 import Foundation
-import Observation
 #if os(iOS)
 import UIKit
 #endif
 
 /// App-wide preferences, stored in user defaults.
 @MainActor
-@Observable
+@Perceptible
 public final class AppSettings {
 
     // MARK: Connection defaults
@@ -132,7 +132,7 @@ public final class AppSettings {
 
     // MARK: Storage
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @PerceptionIgnored private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = StorageLocation.defaults) {
         self.defaults = defaults

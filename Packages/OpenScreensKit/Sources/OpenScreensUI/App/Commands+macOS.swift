@@ -1,4 +1,5 @@
 #if os(macOS)
+import Perception
 import AppKit
 import OpenScreensCore
 import SwiftUI

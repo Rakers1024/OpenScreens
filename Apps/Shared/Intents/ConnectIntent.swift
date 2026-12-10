@@ -18,7 +18,7 @@ private func deliver(_ link: AppLink) {
         NSWorkspace.shared.open(AppLink.url(forComputer: id))
     case .target:
         AppModel.shared.pendingLink = link
-        NSApp.activate()
+        activateOpenScreens()
     }
     #else
     AppModel.shared.pendingLink = link

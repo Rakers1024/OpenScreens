@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import OpenScreensCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -567,7 +568,7 @@ struct SessionControls: View {
             Button("Take Screenshot", systemImage: "camera") {
                 screenshotURL = Self.writeScreenshot(of: session, scale: displayScale)
             }
-            @Bindable var settings = model.settings
+            @CompatibleBindable var settings = model.settings
             Toggle(isOn: $settings.showsStatisticsOverlay) {
                 Label("Show Statistics", systemImage: "chart.bar")
             }

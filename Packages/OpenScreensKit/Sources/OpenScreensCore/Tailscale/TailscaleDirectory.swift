@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 
 /// Where a ``TailscaleDirectory`` gets its list of devices from.
 public enum TailscaleMode: Hashable, Sendable {
@@ -24,7 +24,7 @@ public enum TailscaleMode: Hashable, Sendable {
 /// switching between this Mac's client and the HTTP API, another tailnet —
 /// takes effect with the next ``refresh()``.
 @MainActor
-@Observable
+@Perceptible
 public final class TailscaleDirectory {
 
     public enum State: Equatable, Sendable {
@@ -67,12 +67,12 @@ public final class TailscaleDirectory {
         case api(tailnet: String, credentials: TailscaleCredentials)
     }
 
-    @ObservationIgnored private let select: @MainActor () async -> Selection?
-    @ObservationIgnored private var currentIdentity: Configuration?
-    @ObservationIgnored private var hasSelection = false
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var fetch: Task<[TailscaleDevice], any Error>?
-    @ObservationIgnored private var autoRefresh: Task<Void, Never>?
+    @PerceptionIgnored private let select: @MainActor () async -> Selection?
+    @PerceptionIgnored private var currentIdentity: Configuration?
+    @PerceptionIgnored private var hasSelection = false
+    @PerceptionIgnored private var generation = 0
+    @PerceptionIgnored private var fetch: Task<[TailscaleDevice], any Error>?
+    @PerceptionIgnored private var autoRefresh: Task<Void, Never>?
 
     /// The shortest pause between automatic refreshes.
     public static let minimumRefreshInterval: Duration = .seconds(1)

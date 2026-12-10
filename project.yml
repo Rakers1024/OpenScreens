@@ -22,6 +22,8 @@ targets:
     sources:
       - path: Apps/macOS
       - path: Apps/Shared
+        # App Shortcuts string catalogs require macOS 14.
+        excludes: [AppShortcuts.xcstrings]
     settings:
       base:
         PRODUCT_NAME: OpenScreens

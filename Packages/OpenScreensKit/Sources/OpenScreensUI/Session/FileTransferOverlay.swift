@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import rootshellVNC
 import SwiftUI
@@ -23,63 +24,65 @@ struct FileTransferOverlay: View {
     private nonisolated static let space = "file-transfer-canvas"
 
     var body: some View {
-        let transfers = session.fileTransfers
-        let rows = transfers.transfers.filter { $0.state != .dragging && !hidden.contains($0.id) }
+        WithPerceptionTracking {
+            let transfers = session.fileTransfers
+            let rows = transfers.transfers.filter { $0.state != .dragging && !hidden.contains($0.id) }
 
-        ZStack(alignment: .topLeading) {
-            Color.clear
+            ZStack(alignment: .topLeading) {
+                Color.clear
 
-            if transfers.showsDragOutTarget, session.canFetchFiles {
-                FileFetchTarget(
-                    names: transfers.remoteDraggedNames,
-                    isTargeted: transfers.remoteDragOverTarget)
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .named(Self.space))
-                    } action: { frame in
-                        session.setFileTarget(viewRect: frame)
-                    }
-                    .onDisappear { session.setFileTarget(viewRect: nil) }
-                    .position(targetCentre)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                if transfers.showsDragOutTarget, session.canFetchFiles {
+                    FileFetchTarget(
+                        names: transfers.remoteDraggedNames,
+                        isTargeted: transfers.remoteDragOverTarget)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(Self.space))
+                        } action: { frame in
+                            session.setFileTarget(viewRect: frame)
+                        }
+                        .onDisappear { session.setFileTarget(viewRect: nil) }
+                        .position(targetCentre)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                }
+
+                if !rows.isEmpty {
+                    FileTransferList(
+                        rows: rows,
+                        kept: session.fetchedFiles,
+                        onCancel: { transfers.cancel($0.id) },
+                        onDismiss: dismiss)
+                        #if os(macOS)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(.trailing, 14)
+                        .padding(.bottom, 14)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        #else
+                        // The list keeps to the edge the controls do not come
+                        // out of. At the top it goes under the place files are
+                        // dragged to, when that is showing.
+                        .frame(
+                            maxWidth: .infinity, maxHeight: .infinity,
+                            alignment: listIsAtTheBottom ? .bottom : .top)
+                        .padding(.horizontal, 12 + max(session.viewport.insets.left, session.viewport.insets.right))
+                        .padding(.top, listTop)
+                        .padding(.bottom, listBottom)
+                        .transition(.opacity.combined(with: .move(edge: listIsAtTheBottom ? .bottom : .top)))
+                        #endif
+                }
             }
-
-            if !rows.isEmpty {
-                FileTransferList(
-                    rows: rows,
-                    kept: session.fetchedFiles,
-                    onCancel: { transfers.cancel($0.id) },
-                    onDismiss: dismiss)
-                    #if os(macOS)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 14)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    #else
-                    // The list keeps to the edge the controls do not come
-                    // out of. At the top it goes under the place files are
-                    // dragged to, when that is showing.
-                    .frame(
-                        maxWidth: .infinity, maxHeight: .infinity,
-                        alignment: listIsAtTheBottom ? .bottom : .top)
-                    .padding(.horizontal, 12 + max(session.viewport.insets.left, session.viewport.insets.right))
-                    .padding(.top, listTop)
-                    .padding(.bottom, listBottom)
-                    .transition(.opacity.combined(with: .move(edge: listIsAtTheBottom ? .bottom : .top)))
-                    #endif
+            .coordinateSpace(name: Self.space)
+            #if os(iOS)
+            // The canvas runs under the notch and the home indicator and keeps
+            // the picture clear of them itself. This has to cover exactly the
+            // same ground, or where the target is drawn and where the Mac is
+            // told it is would differ by the height of the notch.
+            .ignoresSafeArea()
+            #endif
+            .animation(.compatibleSnappy(duration: 0.22), value: transfers.showsDragOutTarget)
+            .animation(.compatibleSnappy(duration: 0.22), value: rows.map(\.id))
+            .onValueChange(of: transfers.transfers) { _, current in
+                settle(current)
             }
-        }
-        .coordinateSpace(.named(Self.space))
-        #if os(iOS)
-        // The canvas runs under the notch and the home indicator and keeps
-        // the picture clear of them itself. This has to cover exactly the
-        // same ground, or where the target is drawn and where the Mac is
-        // told it is would differ by the height of the notch.
-        .ignoresSafeArea()
-        #endif
-        .animation(.snappy(duration: 0.22), value: transfers.showsDragOutTarget)
-        .animation(.snappy(duration: 0.22), value: rows.map(\.id))
-        .onChange(of: transfers.transfers) { _, current in
-            settle(current)
         }
     }
 
@@ -192,7 +195,7 @@ struct FileFetchTarget: View {
         .glassControl(tint: Color.accentColor.opacity(isTargeted ? 0.95 : 0.7))
         .shadow(color: .black.opacity(0.3), radius: 10, y: 3)
         .scaleEffect(isTargeted ? 1.05 : 1)
-        .animation(.snappy(duration: 0.15), value: isTargeted)
+        .animation(.compatibleSnappy(duration: 0.15), value: isTargeted)
         // The drag belongs to the picture underneath, which has to go on
         // hearing about it while the pointer is over this.
         .allowsHitTesting(false)

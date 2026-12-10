@@ -1,4 +1,4 @@
-import Observation
+import Perception
 import os
 
 /// Reads the initial value and re-registers after each observed change.
@@ -18,7 +18,7 @@ private func trackObservedValue<Value: Sendable>(
     stopped: OSAllocatedUnfairLock<Bool>
 ) {
     guard !stopped.withLock({ $0 }) else { return }
-    let value = withObservationTracking {
+    let value = withPerceptionTracking {
         read()
     } onChange: {
         // Read on the main actor after the mutation that triggered the callback.

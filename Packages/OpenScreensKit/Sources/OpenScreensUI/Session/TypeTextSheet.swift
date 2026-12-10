@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -16,60 +17,62 @@ struct TypeTextSheet: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                TextEditor(text: $text)
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 12, style: .continuous))
-                    .focused($isFocused)
-                    .frame(minHeight: 120)
-                    .overlay(alignment: .topLeading) {
-                        if text.isEmpty {
-                            Text("Type, dictate or paste text here.")
-                                .foregroundStyle(.tertiary)
-                                .padding(.horizontal, 13)
-                                .padding(.vertical, 16)
-                                .allowsHitTesting(false)
+        WithPerceptionTracking {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 14) {
+                    TextEditor(text: $text)
+                        .font(.body)
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 12, style: .continuous))
+                        .focused($isFocused)
+                        .frame(minHeight: 120)
+                        .overlay(alignment: .topLeading) {
+                            if text.isEmpty {
+                                Text("Type, dictate or paste text here.")
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 16)
+                                    .allowsHitTesting(false)
+                            }
                         }
+
+                    Toggle("Press Return Afterwards", isOn: $pressesReturn)
+
+                    Text("The text is typed on \(session.computer.displayName) wherever its cursor is.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
+                .navigationTitle("Type Text")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
                     }
-
-                Toggle("Press Return Afterwards", isOn: $pressesReturn)
-
-                Text("The text is typed on \(session.computer.displayName) wherever its cursor is.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    ToolbarItem(placement: .confirmationAction) {
+                        // Not the "Type" that names a kind of thing, which
+                        // other languages say with another word.
+                        Button(LocalizedStringResource(
+                            "Type (verb)", defaultValue: "Type",
+                            comment: "A button that types the text on the remote computer.")
+                        ) {
+                            send()
+                        }
+                        .disabled(text.isEmpty || !session.canSendInput)
+                    }
+                }
             }
-            .padding()
-            .navigationTitle("Type Text")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            #if os(macOS)
+            .frame(width: 440, height: 320)
+            #else
+            .presentationDetents([.medium, .large])
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    // Not the "Type" that names a kind of thing, which
-                    // other languages say with another word.
-                    Button(LocalizedStringResource(
-                        "Type (verb)", defaultValue: "Type",
-                        comment: "A button that types the text on the remote computer.")
-                    ) {
-                        send()
-                    }
-                    .disabled(text.isEmpty || !session.canSendInput)
-                }
-            }
+            .onAppear { isFocused = true }
+            .onDisappear { session.requestKeyboardFocus() }
         }
-        #if os(macOS)
-        .frame(width: 440, height: 320)
-        #else
-        .presentationDetents([.medium, .large])
-        #endif
-        .onAppear { isFocused = true }
-        .onDisappear { session.requestKeyboardFocus() }
     }
 
     private func send() {

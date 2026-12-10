@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 import OpenScreensCore
 
 /// The app's asking for a star: where the question stands and whether it is
@@ -9,12 +9,12 @@ import OpenScreensCore
 /// settings, follows the links, and leaves tests and demonstrations out of
 /// it. Nothing here is sent anywhere: whether a star was given is not known
 /// to the app, only that its link was followed.
-@Observable
+@Perceptible
 public final class SupportModel {
-    @ObservationIgnored private let settings: AppSettings
+    @PerceptionIgnored private let settings: AppSettings
     /// A test or a demonstration, where nothing is counted and nothing asked.
     /// A test of the question itself turns this off.
-    @ObservationIgnored var isQuiet: Bool
+    @PerceptionIgnored var isQuiet: Bool
 
     /// Thanks are on show: the link was followed from the question, and
     /// what is left to say is who to follow.

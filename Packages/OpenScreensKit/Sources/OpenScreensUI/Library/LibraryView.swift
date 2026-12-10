@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -7,7 +8,6 @@ public struct LibraryView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     #endif
 
     @State private var filter: LibraryFilter?
@@ -37,127 +37,129 @@ public struct LibraryView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
-            LibrarySidebar(filter: $filter)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 224, max: 320)
-        } detail: {
-            content
-                .updateBanner()
-                .supportCard()
-                .navigationTitle(activeFilter.title(in: model.library))
-                .toolbar { toolbar }
-        }
-        .searchable(text: $searchText, prompt: "Search Computers")
-        .sheet(item: $editor) { request in
-            ComputerEditor(request: request)
-        }
-        .sheet(isPresented: $showsQuickConnect) {
-            QuickConnectView { target in
-                connect(to: target)
+        WithPerceptionTracking {
+            NavigationSplitView {
+                LibrarySidebar(filter: $filter)
+                    .navigationSplitViewColumnWidth(min: 190, ideal: 224, max: 320)
+            } detail: {
+                content
+                    .updateBanner()
+                    .supportCard()
+                    .navigationTitle(activeFilter.title(in: model.library))
+                    .toolbar { toolbar }
             }
-        }
-        .confirmationDialog(
-            deletionTitle,
-            isPresented: $showsDeleteConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                model.delete(pendingDeletion)
-                selection.subtract(pendingDeletion)
-                pendingDeletion = []
+            .searchable(text: $searchText, prompt: "Search Computers")
+            .sheet(item: $editor) { request in
+                ComputerEditor(request: request)
             }
-            Button("Cancel", role: .cancel) {
-                pendingDeletion = []
+            .sheet(isPresented: $showsQuickConnect) {
+                QuickConnectView { target in
+                    connect(to: target)
+                }
             }
-        } message: {
-            Text("Saved passwords for the deleted computers are removed from the keychain too.")
-        }
-        .environment(\.libraryActions, actions)
-        .alert(
-            "Connect to \(pendingExternalTarget?.host ?? "")?",
-            isPresented: Binding(
-                get: { pendingExternalTarget != nil },
-                set: { if !$0 { pendingExternalTarget = nil } }),
-            presenting: pendingExternalTarget
-        ) { target in
-            Button("Connect") {
-                pendingExternalTarget = nil
-                connect(to: target)
+            .confirmationDialog(
+                deletionTitle,
+                isPresented: $showsDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    model.delete(pendingDeletion)
+                    selection.subtract(pendingDeletion)
+                    pendingDeletion = []
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingDeletion = []
+                }
+            } message: {
+                Text("Saved passwords for the deleted computers are removed from the keychain too.")
             }
-            Button("Cancel", role: .cancel) {
-                pendingExternalTarget = nil
+            .environment(\.libraryActions, actions)
+            .alert(
+                "Connect to \(pendingExternalTarget?.host ?? "")?",
+                isPresented: Binding(
+                    get: { pendingExternalTarget != nil },
+                    set: { if !$0 { pendingExternalTarget = nil } }),
+                presenting: pendingExternalTarget
+            ) { target in
+                Button("Connect") {
+                    pendingExternalTarget = nil
+                    connect(to: target)
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingExternalTarget = nil
+                }
+            } message: { target in
+                if model.library.existingComputer(host: target.host, port: target.port) != nil {
+                    Text("A link asked to connect to \(target.host):\(target.port), which is in your library. The settings and password saved for it are used.")
+                } else {
+                    Text("A link asked to connect to \(target.host):\(target.port). Connect only to a computer you trust.")
+                }
             }
-        } message: { target in
-            if model.library.existingComputer(host: target.host, port: target.port) != nil {
-                Text("A link asked to connect to \(target.host):\(target.port), which is in your library. The settings and password saved for it are used.")
-            } else {
-                Text("A link asked to connect to \(target.host):\(target.port). Connect only to a computer you trust.")
+            .onOpenURL { url in
+                if let link = AppLink(url: url) {
+                    open(link)
+                }
             }
-        }
-        .onOpenURL { url in
-            if let link = AppLink(url: url) {
+            .onValueChange(of: model.pendingLink, initial: true) { _, link in
+                guard let link, !model.isLocked else { return }
+                model.pendingLink = nil
                 open(link)
             }
-        }
-        .onChange(of: model.pendingLink, initial: true) { _, link in
-            guard let link, !model.isLocked else { return }
-            model.pendingLink = nil
-            open(link)
-        }
-        .onChange(of: model.isLocked) { _, locked in
-            guard !locked, let link = model.pendingLink else { return }
-            model.pendingLink = nil
-            open(link)
-        }
-        .onChange(of: model.lock.isAuthenticating) { _, authenticating in
-            // A link waits for the lock to open. When the attempt ends with
-            // the lock still shut, the link goes, rather than being followed
-            // the next time the app is unlocked for something else.
-            if !authenticating, model.isLocked {
+            .onValueChange(of: model.isLocked) { _, locked in
+                guard !locked, let link = model.pendingLink else { return }
                 model.pendingLink = nil
+                open(link)
             }
-        }
-        #if DEBUG
-        .task {
-            DebugSampleData.seedIfRequested(model: model)
-            if let section = DebugAutomation.requestedSection {
-                filter = section
+            .onValueChange(of: model.lock.isAuthenticating) { _, authenticating in
+                // A link waits for the lock to open. When the attempt ends with
+                // the lock still shut, the link goes, rather than being followed
+                // the next time the app is unlocked for something else.
+                if !authenticating, model.isLocked {
+                    model.pendingLink = nil
+                }
             }
-            DebugAutomation.runIfRequested(model: model) { present($0) }
-            DebugAutomation.runFilesIfRequested(model: model) { browseFiles(on: $0) }
-            if ProcessInfo.processInfo.environment["OPENSCREENS_EDIT"] == "first",
-               let computer = model.library.computers.first {
-                editor = .edit(computer)
-            }
-            if ProcessInfo.processInfo.environment["OPENSCREENS_SETTINGS"] != nil {
+            #if DEBUG
+            .task {
+                DebugSampleData.seedIfRequested(model: model)
+                if let section = DebugAutomation.requestedSection {
+                    filter = section
+                }
+                DebugAutomation.runIfRequested(model: model) { present($0) }
+                DebugAutomation.runFilesIfRequested(model: model) { browseFiles(on: $0) }
+                if ProcessInfo.processInfo.environment["OPENSCREENS_EDIT"] == "first",
+                   let computer = model.library.computers.first {
+                    editor = .edit(computer)
+                }
+                if ProcessInfo.processInfo.environment["OPENSCREENS_SETTINGS"] != nil {
+                    #if os(macOS)
+                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                    #else
+                    showsSettings = true
+                    #endif
+                }
                 #if os(macOS)
-                openSettings()
-                #else
-                showsSettings = true
+                DebugAutomation.writeMenusIfRequested()
                 #endif
             }
-            #if os(macOS)
-            DebugAutomation.writeMenusIfRequested()
+            #endif
+            #if os(iOS)
+            .fullScreenCover(item: $presentedSession) { session in
+                SessionScreen(session: session) {
+                    model.sessions.close(session)
+                    presentedSession = nil
+                }
+                .environment(model)
+            }
+            .sheet(isPresented: $showsSettings) {
+                SettingsView()
+                    .environment(model)
+            }
+            .sheet(item: $filesComputer) { computer in
+                FileBrowserView(computer: computer)
+                    .environment(model)
+            }
             #endif
         }
-        #endif
-        #if os(iOS)
-        .fullScreenCover(item: $presentedSession) { session in
-            SessionScreen(session: session) {
-                model.sessions.close(session)
-                presentedSession = nil
-            }
-            .environment(model)
-        }
-        .sheet(isPresented: $showsSettings) {
-            SettingsView()
-                .environment(model)
-        }
-        .sheet(item: $filesComputer) { computer in
-            FileBrowserView(computer: computer)
-                .environment(model)
-        }
-        #endif
     }
 
     // MARK: - Content
@@ -175,12 +177,12 @@ public struct LibraryView: View {
                 onQuickConnect: { showsQuickConnect = true })
         } else if computers.isEmpty {
             if searchText.isEmpty {
-                ContentUnavailableView(
+                EmptyContent(
                     "Nothing Here Yet",
                     systemImage: activeFilter.symbolName,
                     description: Text(emptyDescription))
             } else {
-                ContentUnavailableView.search(text: searchText)
+                EmptyContent.search(text: searchText)
             }
         } else {
             switch model.settings.libraryLayout {
@@ -226,13 +228,12 @@ public struct LibraryView: View {
                 .onTapGesture { selection = [] }
         }
         .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(.return) {
+        .compatibleReturnKey {
             guard let id = selection.first, let computer = model.library.computer(id) else {
-                return .ignored
+                return false
             }
             connect(to: computer)
-            return .handled
+            return true
         }
         .onDeleteCommand {
             requestDeletion(selection)
@@ -323,7 +324,7 @@ public struct LibraryView: View {
         #endif
 
         ToolbarItem(placement: .secondaryAction) {
-            @Bindable var settings = model.settings
+            @CompatibleBindable var settings = model.settings
             Menu("View Options", systemImage: "line.3.horizontal.decrease") {
                 Picker("Layout", selection: $settings.libraryLayout) {
                     ForEach(LibraryLayout.allCases) { layout in
@@ -477,11 +478,11 @@ private struct EmptyLibraryView: View {
                 .frame(maxWidth: .infinity)
         }
         #if os(macOS)
-        .defaultScrollAnchor(.center, for: .alignment)
+        .centerEmptyLibrary()
         #else
         .defaultScrollAnchor(.center)
         #endif
-        .scrollBounceBehavior(.basedOnSize)
+        .compatibleScrollBounce()
     }
 
     private var message: some View {
@@ -551,4 +552,37 @@ private struct EmptyLibraryView: View {
                 .foregroundStyle(.secondary)
         }
     }
+}
+
+
+private extension View {
+    @ViewBuilder
+    func compatibleScrollBounce() -> some View {
+        if #available(macOS 13.3, *) {
+            scrollBounceBehavior(.basedOnSize)
+        } else {
+            self
+        }
+    }
+
+    #if os(macOS)
+    @ViewBuilder
+    func compatibleReturnKey(_ action: @escaping () -> Bool) -> some View {
+        if #available(macOS 14, *) {
+            focusEffectDisabled()
+                .onKeyPress(.return) { action() ? .handled : .ignored }
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func centerEmptyLibrary() -> some View {
+        if #available(macOS 15, *) {
+            defaultScrollAnchor(.center, for: .alignment)
+        } else {
+            self
+        }
+    }
+    #endif
 }

@@ -26,7 +26,6 @@
 		B288C1B65F2696C4D868D389 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2F650A4F1918DB34B1820F72 /* AppShortcuts.xcstrings */; };
 		B399BC05D35C0DE1EB1C8801 /* ConnectIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC6DFC7177B27E13751098A /* ConnectIntent.swift */; };
 		C2C400E1AE6EDE5DAFB0E731 /* RFBTestServer in Frameworks */ = {isa = PBXBuildFile; productRef = A88694B4833703268CD9139F /* RFBTestServer */; };
-		C9E4AE6E2D8385D255A192F6 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2F650A4F1918DB34B1820F72 /* AppShortcuts.xcstrings */; };
 		CB9C169741A88B535A5C01F1 /* OpenScreensCore in Frameworks */ = {isa = PBXBuildFile; productRef = EAEF0BF6A02CC4E68BB2097E /* OpenScreensCore */; };
 		DD4FF19E6D178AB96AE066A5 /* OpenScreensCore in Frameworks */ = {isa = PBXBuildFile; productRef = 884B9F3B2A26D3803168967C /* OpenScreensCore */; };
 		F56515B261561A1201183117 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 230C1AE52C5A1FD5AAC08529 /* InfoPlist.xcstrings */; };
@@ -312,7 +311,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				5484314CABCE1FAF180A0AE4 /* AppIcon.icon in Resources */,
-				C9E4AE6E2D8385D255A192F6 /* AppShortcuts.xcstrings in Resources */,
 				A203453761CD80B71EB414DA /* Assets.xcassets in Resources */,
 				F56515B261561A1201183117 /* InfoPlist.xcstrings in Resources */,
 				0888CFC5B8A06442B9BDFBAE /* Localizable.xcstrings in Resources */,

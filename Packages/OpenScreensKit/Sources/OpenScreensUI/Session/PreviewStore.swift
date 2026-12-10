@@ -1,7 +1,7 @@
+import Perception
 import CoreGraphics
 import Foundation
 import ImageIO
-import Observation
 import OpenScreensCore
 import UniformTypeIdentifiers
 
@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 ///
 /// Previews are small JPEGs kept in the app's own storage. They exist purely
 /// for recognition, are never synced, and can be turned off entirely.
-@Observable
+@Perceptible
 public final class PreviewStore {
     /// The store the app keeps on disk. ``AppModel/previews`` is the one to
     /// use: a model that keeps nothing on disk has a store of its own.
@@ -18,8 +18,8 @@ public final class PreviewStore {
     /// Bumped whenever a preview changes so views showing one reload it.
     public private(set) var revision = 0
 
-    @ObservationIgnored private let directory: URL?
-    @ObservationIgnored private var cache: [UUID: CGImage] = [:]
+    @PerceptionIgnored private let directory: URL?
+    @PerceptionIgnored private var cache: [UUID: CGImage] = [:]
 
     /// Longest edge of a stored preview, in pixels.
     public static let maximumDimension = 960

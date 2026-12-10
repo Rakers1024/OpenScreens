@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 import OpenScreensCore
 
 /// The files of a remote computer, over SFTP.
@@ -7,7 +7,7 @@ import OpenScreensCore
 /// One browser is one SSH connection to the computer: it signs in the way a
 /// secure tunnel would, lists folders, and copies files and folders in both
 /// directions, one transfer at a time.
-@Observable
+@Perceptible
 public final class FileBrowser: Identifiable {
 
     public enum Phase: Equatable {
@@ -80,18 +80,18 @@ public final class FileBrowser: Identifiable {
         didSet { applyListing() }
     }
 
-    @ObservationIgnored private let credentials: CredentialStore
-    @ObservationIgnored private let sshKeys: SSHKeyStore
-    @ObservationIgnored private let knownHosts: KnownHostsStore
-    @ObservationIgnored private var client: SSHClient?
-    @ObservationIgnored private var sftp: SFTPClient?
-    @ObservationIgnored private var listing: [SFTPItem] = []
-    @ObservationIgnored private var entered: (username: String, password: String, remember: Bool)?
-    @ObservationIgnored private var hostKeyAnswer: CheckedContinuation<Bool, Never>?
-    @ObservationIgnored private var connectTask: Task<Void, Never>?
-    @ObservationIgnored private var queue: [(id: Transfer.ID, work: Work)] = []
-    @ObservationIgnored private var runner: Task<Void, Never>?
-    @ObservationIgnored private var isClosed = false
+    @PerceptionIgnored private let credentials: CredentialStore
+    @PerceptionIgnored private let sshKeys: SSHKeyStore
+    @PerceptionIgnored private let knownHosts: KnownHostsStore
+    @PerceptionIgnored private var client: SSHClient?
+    @PerceptionIgnored private var sftp: SFTPClient?
+    @PerceptionIgnored private var listing: [SFTPItem] = []
+    @PerceptionIgnored private var entered: (username: String, password: String, remember: Bool)?
+    @PerceptionIgnored private var hostKeyAnswer: CheckedContinuation<Bool, Never>?
+    @PerceptionIgnored private var connectTask: Task<Void, Never>?
+    @PerceptionIgnored private var queue: [(id: Transfer.ID, work: Work)] = []
+    @PerceptionIgnored private var runner: Task<Void, Never>?
+    @PerceptionIgnored private var isClosed = false
 
     private enum Work {
         case upload(local: URL, remoteDirectory: String, isDirectory: Bool)

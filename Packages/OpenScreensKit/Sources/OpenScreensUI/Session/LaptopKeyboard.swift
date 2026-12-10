@@ -1,6 +1,6 @@
+import Perception
 import CoreGraphics
 import Foundation
-import Observation
 import OpenScreensCore
 import SwiftUI
 
@@ -79,7 +79,7 @@ struct LaptopKey: Identifiable {
 /// by itself holds on for the next key, and tapped twice stays on until it is
 /// tapped again. Those are the latched modifiers the other key rows share.
 @MainActor
-@Observable
+@Perceptible
 final class LaptopKeyboardInput {
     private let session: RemoteSession
 
@@ -93,11 +93,11 @@ final class LaptopKeyboardInput {
 
     /// When each held modifier went down, and whether a key has been pressed
     /// with it since. A modifier let go soon and unused was a tap.
-    @ObservationIgnored private var modifierPresses: [ModifierKey: (start: Date, used: Bool)] = [:]
-    @ObservationIgnored private var fnPress: (start: Date, used: Bool)?
+    @PerceptionIgnored private var modifierPresses: [ModifierKey: (start: Date, used: Bool)] = [:]
+    @PerceptionIgnored private var fnPress: (start: Date, used: Bool)?
     /// The latched modifiers pressed for a key, to let go of with it.
-    @ObservationIgnored private var latchedForKey: [Int: [ModifierKey]] = [:]
-    @ObservationIgnored private var lastTap: (key: ModifierKey, time: Date)?
+    @PerceptionIgnored private var latchedForKey: [Int: [ModifierKey]] = [:]
+    @PerceptionIgnored private var lastTap: (key: ModifierKey, time: Date)?
 
     /// Held for longer than this, a modifier was being held for something,
     /// a ⌘-click on the trackpad perhaps, and not tapped.
@@ -225,10 +225,10 @@ final class LaptopKeyboardInput {
     private(set) var pressedKeys: Set<String> = []
     /// Every key and where it is on the keyboard, to find the one a finger
     /// came down on.
-    @ObservationIgnored private var keys: [String: (key: LaptopKey, frame: CGRect)] = [:]
+    @PerceptionIgnored private var keys: [String: (key: LaptopKey, frame: CGRect)] = [:]
     /// What each pressed key sent, to repeat and release.
-    @ObservationIgnored private var strokes: [String: KeyStroke] = [:]
-    @ObservationIgnored private var repeats: [String: Task<Void, Never>] = [:]
+    @PerceptionIgnored private var strokes: [String: KeyStroke] = [:]
+    @PerceptionIgnored private var repeats: [String: Task<Void, Never>] = [:]
 
     var hapticsEnabled: Bool { session.hapticsEnabled }
 

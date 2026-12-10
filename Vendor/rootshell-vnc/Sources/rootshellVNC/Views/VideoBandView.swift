@@ -167,9 +167,7 @@ public final class VideoBandLayerRenderer {
         }
         pendingDisplayFlush = false
         pendingPresenterReset = false
-        displayLayer.sampleBufferRenderer.flush(
-            removingDisplayedImage: true,
-            completionHandler: nil)
+        flushDisplay(removingImage: true)
         resynchroniseClock()
         brightnessPresenter.reset()
         brightnessPresenter.setGain(brightnessGain)
@@ -202,9 +200,7 @@ public final class VideoBandLayerRenderer {
         }
         performPendingDisplayFlushIfNeeded()
         if replaceLayersOnNextFrame {
-            displayLayer.sampleBufferRenderer.flush(
-                removingDisplayedImage: true,
-                completionHandler: nil)
+            flushDisplay(removingImage: true)
             bandBuffers.removeAll()
             previousBandBuffers.removeAll()
             displayedBuffer = nil
@@ -239,9 +235,7 @@ public final class VideoBandLayerRenderer {
             // is in flight, mirroring the terminal path's accepted post-drain
             // residual window. The displayed image stays: removing it would
             // itself be a visible commit.
-            displayLayer.sampleBufferRenderer.flush(
-                removingDisplayedImage: false,
-                completionHandler: nil)
+            flushDisplay(removingImage: false)
         } else {
             presentPendingBandsAfterResume()
         }
@@ -291,9 +285,7 @@ public final class VideoBandLayerRenderer {
     /// suspended, deferred because the flush is itself a layer commit.
     private func performPendingDisplayFlushIfNeeded() {
         guard pendingDisplayFlush else { return }
-        displayLayer.sampleBufferRenderer.flush(
-            removingDisplayedImage: true,
-            completionHandler: nil)
+        flushDisplay(removingImage: true)
         displayedBuffer = nil
         previousDisplayedBuffer = nil
         pendingDisplayFlush = false
@@ -368,12 +360,34 @@ public final class VideoBandLayerRenderer {
         return only
     }
 
+    private var displayHasFailed: Bool {
+        if #available(macOS 14, iOS 17, *) { return displayLayer.sampleBufferRenderer.status == .failed }
+        return displayLayer.status == .failed
+    }
+
+    private func flushDisplay(removingImage: Bool) {
+        if #available(macOS 14, iOS 17, *) {
+            displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: removingImage, completionHandler: nil)
+        } else if removingImage {
+            displayLayer.flushAndRemoveImage()
+        } else {
+            displayLayer.flush()
+        }
+    }
+
+    private func enqueueDisplaySample(_ sample: CMSampleBuffer) {
+        if #available(macOS 14, iOS 17, *) {
+            displayLayer.sampleBufferRenderer.enqueue(sample)
+        } else {
+            displayLayer.enqueue(sample)
+        }
+    }
+
     private func presentComposedFrame(presentAt: UInt64? = nil) {
         let width = Int(screenWidth)
         let height = Int(screenHeight)
         guard width > 0, height > 0 else { return }
-        let videoRenderer = displayLayer.sampleBufferRenderer
-        let layerFailed = layerHasFailed?() ?? (videoRenderer.status == .failed)
+        let layerFailed = layerHasFailed?() ?? displayHasFailed
         if layerFailed {
             noteLayerFailure()
         }
@@ -403,7 +417,7 @@ public final class VideoBandLayerRenderer {
         reconcilePresentationPath()
 
         if layerFailed {
-            videoRenderer.flush()
+            flushDisplay(removingImage: false)
         }
         let now = DispatchTime.now().uptimeNanoseconds
         // A time further off than any playout delay is a clock gone wrong,
@@ -416,7 +430,7 @@ public final class VideoBandLayerRenderer {
             pacedCommitCount &+= 1
         }
         if let sampleBuffer = Self.makeDisplaySample(from: frame, presentAt: timed) {
-            videoRenderer.enqueue(sampleBuffer)
+            enqueueDisplaySample(sampleBuffer)
         }
         onFrameCommitted?(frame, streamGenerationCount)
         onPicturePresented?(frame)

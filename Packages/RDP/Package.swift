@@ -12,7 +12,7 @@ let package = Package(
     name: "RDP",
     platforms: [
         .iOS(.v17),
-        .macOS(.v15),
+        .macOS(.v13),
     ],
     products: [
         .library(name: "RDP", targets: ["RDP"]),

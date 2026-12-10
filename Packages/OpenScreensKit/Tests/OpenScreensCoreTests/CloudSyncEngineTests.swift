@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 import Testing
 @testable import OpenScreensCore
 
@@ -254,7 +254,7 @@ struct CloudSyncEngineTests {
     @Test func theStatusCanBeObserved() {
         let device = SimulatedDevice(syncEnabled: false)
         let noticed = Flag()
-        withObservationTracking {
+        withPerceptionTracking {
             _ = device.engine.status
         } onChange: {
             noticed.raise()

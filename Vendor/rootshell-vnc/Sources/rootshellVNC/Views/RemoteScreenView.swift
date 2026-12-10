@@ -159,10 +159,10 @@ public struct RemoteScreenView: View {
                     }
                 }
                 .clipped()
-                .onChange(of: geometry.size) { _, newSize in
+                .onChange(of: geometry.size) { newSize in
                     viewport.clampOffset(viewSize: newSize, framebufferSize: framebufferSize)
                 }
-                .onChange(of: framebufferSize) { _, newSize in
+                .onChange(of: framebufferSize) { newSize in
                     viewport.clampOffset(viewSize: geometry.size, framebufferSize: newSize)
                 }
             }
@@ -174,12 +174,12 @@ public struct RemoteScreenView: View {
                     .accessibilityHidden(true)
             }
         }
-        .onChange(of: keyboardActive) { _, active in
+        .onChange(of: keyboardActive) { active in
             if keyboardCapture.softwareKeyboardRequested != active {
                 keyboardCapture.softwareKeyboardRequested = active
             }
         }
-        .onChange(of: keyboardCapture.softwareKeyboardRequested) { _, requested in
+        .onChange(of: keyboardCapture.softwareKeyboardRequested) { requested in
             if keyboardActive != requested {
                 keyboardActive = requested
             }

@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 import RFBProtocol
 import os
@@ -47,7 +48,8 @@ public struct ConnectionView: View {
 
     // MARK: - Properties
 
-    @Bindable var session: VNCSession
+    var session: VNCSession
+    private var sessionBinding: Binding<VNCSession> { Binding(get: { session }, set: { _ in }) }
     @Environment(\.displayScale) private var displayScale
 
     @State private var host: String = ""
@@ -75,82 +77,84 @@ public struct ConnectionView: View {
     // MARK: - Body
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                serverSection
-                authenticationSection
-                qualitySection
-                displaySizingSection
-                if session.configuration.supportsRemoteAudio {
-                    audioSection
+        WithPerceptionTracking {
+            NavigationStack {
+                Form {
+                    serverSection
+                    authenticationSection
+                    qualitySection
+                    displaySizingSection
+                    if session.configuration.supportsRemoteAudio {
+                        audioSection
+                    }
+                    statusSection
+                    connectSection
                 }
-                statusSection
-                connectSection
-            }
-            .background {
-                // Capture the window/phone viewport before Connect is tapped.
-                // Match Client can then be negotiated before the first Apple
-                // media stream instead of after navigation to the desktop.
-                GeometryReader { geometry in
-                    Color.clear
-                        .onAppear {
-                            prepareRemoteDisplaySize(geometry.size)
-                        }
-                        .onChange(of: geometry.size) { _, newSize in
-                            prepareRemoteDisplaySize(newSize)
-                        }
-                        .onChange(of: displayScale) { _, _ in
-                            prepareRemoteDisplaySize(geometry.size)
-                        }
-                        .onChange(of: session.configuration.displaySizingMode) { _, mode in
-                            if mode == .matchClient {
+                .background {
+                    // Capture the window/phone viewport before Connect is tapped.
+                    // Match Client can then be negotiated before the first Apple
+                    // media stream instead of after navigation to the desktop.
+                    GeometryReader { geometry in
+                        Color.clear
+                            .onAppear {
                                 prepareRemoteDisplaySize(geometry.size)
                             }
-                        }
-                        .onChange(of: session.configuration.videoQualityMode) { _, _ in
-                            prepareRemoteDisplaySize(geometry.size)
-                        }
-                        .onChange(of: session.configuration.displayMode) { _, _ in
-                            prepareRemoteDisplaySize(geometry.size)
-                        }
+                            .onChange(of: geometry.size) { newSize in
+                                prepareRemoteDisplaySize(newSize)
+                            }
+                            .onChange(of: displayScale) { _ in
+                                prepareRemoteDisplaySize(geometry.size)
+                            }
+                            .onChange(of: session.configuration.displaySizingMode) { mode in
+                                if mode == .matchClient {
+                                    prepareRemoteDisplaySize(geometry.size)
+                                }
+                            }
+                            .onChange(of: session.configuration.videoQualityMode) { _ in
+                                prepareRemoteDisplaySize(geometry.size)
+                            }
+                            .onChange(of: session.configuration.displayMode) { _ in
+                                prepareRemoteDisplaySize(geometry.size)
+                            }
+                    }
                 }
-            }
-            .navigationTitle(String(localized: "Connect to VNC Server", bundle: .module))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.large)
-            #endif
-            .navigationDestination(isPresented: $showRemoteDesktop) {
-                RemoteDesktopView(session: session)
-                    #if os(iOS)
-                    .navigationBarBackButtonHidden()
-                    #endif
-                    .toolbar {
-                        ToolbarItem(placement: .destructiveAction) {
-                            Button(String(localized: "Disconnect", bundle: .module)) {
-                                session.disconnect()
-                                showRemoteDesktop = false
+                .navigationTitle(String(localized: "Connect to VNC Server", bundle: .module))
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.large)
+                #endif
+                .navigationDestination(isPresented: $showRemoteDesktop) {
+                    RemoteDesktopView(session: session)
+                        #if os(iOS)
+                        .navigationBarBackButtonHidden()
+                        #endif
+                        .toolbar {
+                            ToolbarItem(placement: .destructiveAction) {
+                                Button(String(localized: "Disconnect", bundle: .module)) {
+                                    session.disconnect()
+                                    showRemoteDesktop = false
+                                }
                             }
                         }
-                    }
-            }
-            .onChange(of: session.connectionState) { _, newValue in
-                switch newValue {
-                case .connected:
-                    isConnecting = false
-                    errorMessage = nil
-                    showRemoteDesktop = true
-                case .failed(let reason):
-                    isConnecting = false
-                    errorMessage = reason
-                case .disconnected:
-                    isConnecting = false
-                    showRemoteDesktop = false
-                default:
-                    break
                 }
-            }
-            .task {
-                restoreLastConnectionIfNeeded()
+                .onChange(of: session.connectionState) { newValue in
+                    switch newValue {
+                    case .connected:
+                        isConnecting = false
+                        errorMessage = nil
+                        showRemoteDesktop = true
+                    case .failed(let reason):
+                        isConnecting = false
+                        errorMessage = reason
+                    case .disconnected:
+                        isConnecting = false
+                        showRemoteDesktop = false
+                    default:
+                        break
+                    }
+                }
+                .task {
+                    restoreLastConnectionIfNeeded()
+                }
             }
         }
     }
@@ -163,8 +167,8 @@ public struct ConnectionView: View {
                 Text(String(localized: "Host", bundle: .module))
                     .frame(width: 80, alignment: .leading)
                 TextField(String(localized: "hostname or IP address", bundle: .module), text: $host)
-                    .textContentType(.URL)
                     #if os(iOS)
+                    .textContentType(.URL)
                     .keyboardType(.URL)
                     .autocapitalization(.none)
                     #endif
@@ -209,7 +213,7 @@ public struct ConnectionView: View {
 
             Toggle(
                 String(localized: "Prompt at Mac Login", bundle: .module),
-                isOn: $session.configuration.promptForLoginPasswordAtLoginWindow)
+                isOn: sessionBinding.configuration.promptForLoginPasswordAtLoginWindow)
             Text(String(
                 localized: "When an Apple Login Window or lock screen is detected, offer to type the saved password.",
                 bundle: .module))
@@ -220,7 +224,7 @@ public struct ConnectionView: View {
 
     private var audioSection: some View {
         Section(String(localized: "Audio", bundle: .module)) {
-            Toggle(String(localized: "Play Remote Audio", bundle: .module), isOn: $session.configuration.enableRemoteAudio)
+            Toggle(String(localized: "Play Remote Audio", bundle: .module), isOn: sessionBinding.configuration.enableRemoteAudio)
             Text(String(localized: "Play the remote Mac's system audio when the server offers it.", bundle: .module))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -292,7 +296,7 @@ public struct ConnectionView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Picker(String(localized: "Display Mode", bundle: .module), selection: $session.configuration.displayMode) {
+                Picker(String(localized: "Display Mode", bundle: .module), selection: sessionBinding.configuration.displayMode) {
                     Text(VNCConfiguration.DisplayMode.oneDisplay.title)
                         .tag(VNCConfiguration.DisplayMode.oneDisplay)
                     Text(VNCConfiguration.DisplayMode.allDisplaysCombined.title)
@@ -306,7 +310,7 @@ public struct ConnectionView: View {
             }
 
             if connectionMode.wrappedValue == .highPerformance {
-                Picker(String(localized: "Sizing", bundle: .module), selection: $session.configuration.displaySizingMode) {
+                Picker(String(localized: "Sizing", bundle: .module), selection: sessionBinding.configuration.displaySizingMode) {
                     ForEach(VNCConfiguration.DisplaySizingMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }

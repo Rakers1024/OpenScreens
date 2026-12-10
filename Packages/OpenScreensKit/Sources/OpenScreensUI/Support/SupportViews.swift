@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -29,21 +30,24 @@ private struct SupportCardInset: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let showing {
-                    SupportCard(showing: showing)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 6)
-                        .padding(.bottom, 12)
-                        // It takes the height it needs and asks for none:
-                        // a window may be made as small with the card at
-                        // its foot as without it.
-                        .frame(minHeight: 0, alignment: .bottom)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+        WithPerceptionTracking {
+            let showing = showing
+            content
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let showing {
+                        SupportCard(showing: showing)
+                            .padding(.horizontal, 14)
+                            .padding(.top, 6)
+                            .padding(.bottom, 12)
+                            // It takes the height it needs and asks for none:
+                            // a window may be made as small with the card at
+                            // its foot as without it.
+                            .frame(minHeight: 0, alignment: .bottom)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
-            }
-            .animation(.snappy, value: showing)
+                .animation(.compatibleSnappy(), value: showing)
+        }
     }
 }
 
@@ -57,46 +61,48 @@ struct SupportCard: View {
     private static let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Side by side where there is room for the words beside the
-            // buttons, and one above the other on a phone held upright.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) {
-                    message
-                        .frame(idealWidth: 340, maxWidth: .infinity, alignment: .leading)
-                    buttons(sideBySide: true)
-                        .fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    message
-                    // Words too long to stand side by side, in another
-                    // language or set larger, go one above the other.
-                    ViewThatFits(in: .horizontal) {
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 14) {
+                // Side by side where there is room for the words beside the
+                // buttons, and one above the other on a phone held upright.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 16) {
+                        message
+                            .frame(idealWidth: 340, maxWidth: .infinity, alignment: .leading)
                         buttons(sideBySide: true)
-                        buttons(sideBySide: false)
+                            .fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 14) {
+                        message
+                        // Words too long to stand side by side, in another
+                        // language or set larger, go one above the other.
+                        ViewThatFits(in: .horizontal) {
+                            buttons(sideBySide: true)
+                            buttons(sideBySide: false)
+                        }
                     }
                 }
+                Divider()
+                FollowRow()
             }
-            Divider()
-            FollowRow()
+            .padding(18)
+            // A width it is never narrower than, for the Mac's sake. A window
+            // finds out how small it may be made by asking its views how small
+            // they can be, and words that may not be cut short answer for no
+            // width at all with a letter to a line: a card taller than any
+            // window, which pushed the library and the sidebar out of theirs.
+            .frame(minWidth: 300, maxWidth: 760)
+            // The library scrolls under the card. Glass by itself lets the
+            // colours of what is behind through, and the words have to be read
+            // against whatever is there.
+            .background(.background.opacity(0.74), in: Self.shape)
+            .glassPanel(cornerRadius: 24)
+            .frame(maxWidth: .infinity)
+            // Text set very large would leave the library no room above it.
+            // Settings says the same, at any size.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityElement(children: .contain)
         }
-        .padding(18)
-        // A width it is never narrower than, for the Mac's sake. A window
-        // finds out how small it may be made by asking its views how small
-        // they can be, and words that may not be cut short answer for no
-        // width at all with a letter to a line: a card taller than any
-        // window, which pushed the library and the sidebar out of theirs.
-        .frame(minWidth: 300, maxWidth: 760)
-        // The library scrolls under the card. Glass by itself lets the
-        // colours of what is behind through, and the words have to be read
-        // against whatever is there.
-        .background(.background.opacity(0.74), in: Self.shape)
-        .glassPanel(cornerRadius: 24)
-        .frame(maxWidth: .infinity)
-        // Text set very large would leave the library no room above it.
-        // Settings says the same, at any size.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityElement(children: .contain)
     }
 
     private var tint: Color {
@@ -180,15 +186,17 @@ struct StarButton: View {
     var fillsWidth = false
 
     var body: some View {
-        Button {
-            model.support.followedStarLink(fromQuestion: fromQuestion)
-            openURL(AppLinks.repository)
-        } label: {
-            Label("Star on GitHub", systemImage: "star.fill")
-                .lineLimit(1)
-                .frame(maxWidth: fillsWidth ? .infinity : nil)
+        WithPerceptionTracking {
+            Button {
+                model.support.followedStarLink(fromQuestion: fromQuestion)
+                openURL(AppLinks.repository)
+            } label: {
+                Label("Star on GitHub", systemImage: "star.fill")
+                    .lineLimit(1)
+                    .frame(maxWidth: fillsWidth ? .infinity : nil)
+            }
+            .buttonStyle(.borderedProminent)
         }
-        .buttonStyle(.borderedProminent)
     }
 }
 
@@ -243,7 +251,7 @@ struct FollowLinks: View {
                         .lineLimit(1)
                 }
                 .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .followLinkBorderShape()
                 .accessibilityLabel(place.accessibilityLabel)
             }
         }
@@ -345,28 +353,30 @@ struct SupportBand: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if !model.support.hasFollowedStarLink {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        ask
-                            .frame(idealWidth: 250, maxWidth: .infinity, alignment: .leading)
-                        StarButton()
-                            .fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        ask
-                        StarButton()
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 10) {
+                if !model.support.hasFollowedStarLink {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            ask
+                                .frame(idealWidth: 250, maxWidth: .infinity, alignment: .leading)
+                            StarButton()
+                                .fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            ask
+                            StarButton()
+                        }
                     }
                 }
+                FollowRow()
             }
-            FollowRow()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .supportCardBackground()
+            .accessibilityElement(children: .contain)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .contain)
     }
 
     private var ask: some View {
@@ -388,28 +398,30 @@ struct StarSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section {
-            Link(destination: AppLinks.repository) {
-                OutsideLinkLabel {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Star OpenScreens on GitHub")
-                            .foregroundStyle(Color.primary)
-                        Text("Free and open source. A star is how other people find it.")
-                            .font(.callout)
-                            .foregroundStyle(Color.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+        WithPerceptionTracking {
+            Section {
+                Link(destination: AppLinks.repository) {
+                    OutsideLinkLabel {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Star OpenScreens on GitHub")
+                                .foregroundStyle(Color.primary)
+                            Text("Free and open source. A star is how other people find it.")
+                                .font(.callout)
+                                .foregroundStyle(Color.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } icon: {
+                        Image(systemName: "star.fill")
+                            .foregroundStyle(.yellow)
                     }
-                } icon: {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
                 }
+                // A link opens by itself. This only notes that it did, so that
+                // the library does not ask for what has been seen to.
+                .environment(\.openURL, OpenURLAction { _ in
+                    model.support.followedStarLink()
+                    return .systemAction
+                })
             }
-            // A link opens by itself. This only notes that it did, so that
-            // the library does not ask for what has been seen to.
-            .environment(\.openURL, OpenURLAction { _ in
-                model.support.followedStarLink()
-                return .systemAction
-            })
         }
     }
 }
@@ -439,6 +451,27 @@ struct FollowSection: View {
             Text("Made by \(AppLinks.developerName)")
         } footer: {
             Text("Follow for what comes next.")
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func followLinkBorderShape() -> some View {
+        if #available(macOS 14, iOS 17, *) {
+            buttonBorderShape(.capsule)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func supportCardBackground() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        if #available(macOS 14, iOS 17, *) {
+            background(.fill.quaternary, in: shape)
+        } else {
+            background(Color.secondary.opacity(0.10), in: shape)
         }
     }
 }

@@ -1,4 +1,5 @@
 #if os(macOS)
+import Perception
 import AppKit
 import OpenScreensCore
 import SwiftUI
@@ -42,9 +43,6 @@ public struct OpenScreensScenes: Scene {
                 }
         }
         .defaultSize(width: 980, height: 640)
-        // Always start with the library on screen, whichever windows were
-        // open when the app last quit.
-        .defaultLaunchBehavior(.presented)
         .commands {
             LibraryCommands(model: model)
         }
@@ -55,7 +53,6 @@ public struct OpenScreensScenes: Scene {
                 .environment(model)
         }
         .defaultSize(width: 1280, height: 800)
-        .restorationBehavior(.disabled)
         .commands {
             SessionCommands(model: model)
         }
@@ -69,7 +66,6 @@ public struct OpenScreensScenes: Scene {
             }
         }
         .defaultSize(width: 720, height: 520)
-        .restorationBehavior(.disabled)
 
         Settings {
             SettingsView()
@@ -91,48 +87,61 @@ public struct OpenScreensScenes: Scene {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func sessionToolbarVisibility(alwaysVisible: Bool) -> some View {
+        if #available(macOS 15, *) {
+            windowToolbarFullScreenVisibility(alwaysVisible ? .visible : .onHover)
+        } else {
+            self
+        }
+    }
+}
+
 /// The menu bar item: favourites and recents, one click from anywhere.
 private struct MenuBarContent: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        // A locked app does not list its computers here either.
-        let favorites: [Computer] = model.isLocked ? [] : model.library.favorites
-        let recents: [Computer] = model.isLocked
-            ? []
-            : Array(model.library.recents.filter { !$0.isFavorite }.prefix(6))
+        WithPerceptionTracking {
+            // A locked app does not list its computers here either.
+            let favorites: [Computer] = model.isLocked ? [] : model.library.favorites
+            let recents: [Computer] = model.isLocked
+                ? []
+                : Array(model.library.recents.filter { !$0.isFavorite }.prefix(6))
 
-        if model.isLocked {
-            Text("OpenScreens Is Locked")
-        } else if favorites.isEmpty, recents.isEmpty {
-            Text("No Favorites or Recent Computers")
-        }
-        if !favorites.isEmpty {
-            Section("Favorites") {
-                ForEach(favorites) { computer in
-                    button(for: computer)
+            if model.isLocked {
+                Text("OpenScreens Is Locked")
+            } else if favorites.isEmpty, recents.isEmpty {
+                Text("No Favorites or Recent Computers")
+            }
+            if !favorites.isEmpty {
+                Section("Favorites") {
+                    ForEach(favorites) { computer in
+                        button(for: computer)
+                    }
                 }
             }
-        }
-        if !recents.isEmpty {
-            Section("Recents") {
-                ForEach(recents) { computer in
-                    button(for: computer)
+            if !recents.isEmpty {
+                Section("Recents") {
+                    ForEach(recents) { computer in
+                        button(for: computer)
+                    }
                 }
             }
-        }
-        Divider()
-        Button("Show Library") {
-            openWindow(id: WindowID.library)
-            NSApp.activate()
-        }
-        SettingsLink {
-            Text("Settings…")
-        }
-        Divider()
-        Button("Quit OpenScreens") {
-            NSApp.terminate(nil)
+            Divider()
+            Button("Show Library") {
+                openWindow(id: WindowID.library)
+                activateOpenScreens()
+            }
+            if #available(macOS 14, *) {
+                SettingsLink { Text("Settings…") }
+            }
+            Divider()
+            Button("Quit OpenScreens") {
+                NSApp.terminate(nil)
+            }
         }
     }
 
@@ -140,7 +149,7 @@ private struct MenuBarContent: View {
         Button {
             let session = model.sessions.open(computer)
             openWindow(id: WindowID.session, value: session.id)
-            NSApp.activate()
+            activateOpenScreens()
         } label: {
             Label(computer.displayName, systemImage: computer.kind.symbolName)
         }
@@ -150,42 +159,43 @@ private struct MenuBarContent: View {
 /// The window that hosts one session.
 struct SessionWindow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismiss) private var dismiss
     let sessionID: RemoteSession.ID?
 
     var body: some View {
-        if let session = model.sessions.session(sessionID) {
-            SessionView(session: session) {
-                close(session)
-            }
-            .navigationTitle(session.computer.displayName)
-            .navigationSubtitle(subtitle(for: session))
-            .toolbar {
-                SessionToolbar(session: session)
-            }
-            // In full screen the remote screen gets all of it: the title and
-            // toolbar come back with the menu bar when the pointer goes to
-            // the top, unless they are to stay.
-            .windowToolbarFullScreenVisibility(
-                model.settings.alwaysShowsToolbarInFullScreen ? .visible : .onHover)
-            .focusedSceneValue(\.activeSession, session)
-            .frame(minWidth: 480, minHeight: 320)
-            .onDisappear {
-                model.sessions.close(session)
-            }
-            .onReceive(NotificationCenter.default.publisher(
-                for: NSApplication.willTerminateNotification)) { _ in
-                // Quitting with the window open ends the session without
-                // closing it. The library's window says so for every
-                // session, but it may have been closed by now.
-                session.noteUse()
-            }
-        } else {
-            // A session window restored without its session has nothing to show.
-            Color.black
-                .onAppear {
-                    dismissWindow(id: WindowID.session, value: sessionID)
+        WithPerceptionTracking {
+            if let session = model.sessions.session(sessionID) {
+                SessionView(session: session) {
+                    close(session)
                 }
+                .navigationTitle(session.computer.displayName)
+                .navigationSubtitle(subtitle(for: session))
+                .toolbar {
+                    SessionToolbar(session: session)
+                }
+                // In full screen the remote screen gets all of it: the title and
+                // toolbar come back with the menu bar when the pointer goes to
+                // the top, unless they are to stay.
+                .sessionToolbarVisibility(alwaysVisible: model.settings.alwaysShowsToolbarInFullScreen)
+                .focusedSceneValue(\.activeSession, session)
+                .frame(minWidth: 480, minHeight: 320)
+                .onDisappear {
+                    model.sessions.close(session)
+                }
+                .onReceive(NotificationCenter.default.publisher(
+                    for: NSApplication.willTerminateNotification)) { _ in
+                    // Quitting with the window open ends the session without
+                    // closing it. The library's window says so for every
+                    // session, but it may have been closed by now.
+                    session.noteUse()
+                }
+            } else {
+                // A session window restored without its session has nothing to show.
+                Color.black
+                    .onAppear {
+                        dismiss()
+                    }
+            }
         }
     }
 
@@ -210,7 +220,7 @@ struct SessionWindow: View {
 
     private func close(_ session: RemoteSession) {
         model.sessions.close(session)
-        dismissWindow(id: WindowID.session, value: session.id)
+        dismiss()
     }
 }
 

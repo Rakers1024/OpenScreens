@@ -7,7 +7,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [
         .iOS(.v17),
-        .macOS(.v15),
+        .macOS(.v13),
     ],
     products: [
         .library(name: "OpenScreensCore", targets: ["OpenScreensCore"]),
@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "RFBTestServer", targets: ["RFBTestServer"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/pointfreeco/swift-perception", exact: "2.0.10"),
         // Remote-desktop engine: RFB, Apple Screen Sharing (Standard and High
         // Performance), remote audio and clipboard. MIT licensed, vendored with
         // a small set of local changes — see Vendor/README.md.
@@ -38,6 +39,7 @@ let package = Package(
         .target(
             name: "OpenScreensCore",
             dependencies: [
+                .product(name: "Perception", package: "swift-perception"),
                 .product(name: "RFBProtocol", package: "rootshell-vnc"),
                 .product(name: "RFBTransport", package: "rootshell-vnc"),
                 .product(name: "RDP", package: "RDP"),
@@ -53,6 +55,7 @@ let package = Package(
         .target(
             name: "OpenScreensUI",
             dependencies: [
+                .product(name: "Perception", package: "swift-perception"),
                 "OpenScreensCore",
                 .product(name: "rootshellVNC", package: "rootshell-vnc"),
                 .product(name: "RFBProtocol", package: "rootshell-vnc"),

@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 
 /// The saved library of computers and groups.
 ///
@@ -7,7 +7,7 @@ import Observation
 /// ``groups`` and call the mutating methods; every change is written back
 /// atomically and announced through ``onChange`` so iCloud sync can follow.
 @MainActor
-@Observable
+@Perceptible
 public final class LibraryStore {
 
     public private(set) var computers: [Computer] = []
@@ -15,16 +15,16 @@ public final class LibraryStore {
 
     /// Called after every local change with the document that was saved.
     /// Not called for changes that arrive through ``merge(_:)``.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var onChange: (@MainActor (LibraryDocument) -> Void)?
 
     /// The most recent problem reading or writing the library file.
     public private(set) var lastError: String?
 
-    @ObservationIgnored private var tombstones: [String: Date] = [:]
-    @ObservationIgnored private let fileURL: URL?
-    @ObservationIgnored private let backupsDirectory: URL?
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @PerceptionIgnored private var tombstones: [String: Date] = [:]
+    @PerceptionIgnored private let fileURL: URL?
+    @PerceptionIgnored private let backupsDirectory: URL?
+    @PerceptionIgnored private var saveTask: Task<Void, Never>?
 
     /// Creates a store backed by a file. Pass `nil` for an in-memory store.
     public init(

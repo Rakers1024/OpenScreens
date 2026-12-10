@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 import CoreImage
 import CoreVideo
@@ -800,7 +801,7 @@ public struct VNCRemoteDisplay: Sendable, Equatable, Identifiable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 public final class VNCSession {
 
     // MARK: - Observable State
@@ -885,9 +886,9 @@ public final class VNCSession {
     /// that budget reports false failures on changes that did work.
     static let curtainConfirmationTimeoutNanoseconds: UInt64 = 20_000_000_000
 
-    @ObservationIgnored
+    @PerceptionIgnored
     private var pendingCurtainRequest: Bool?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var curtainConfirmationTask: Task<Void, Never>?
 
     /// Content encryption negotiated by the active RFB transport. This excludes
@@ -986,9 +987,9 @@ public final class VNCSession {
     /// The remote computer's displays, in the order it announced them.
     /// Empty until it has, and for a server that does not.
     public private(set) var remoteDisplays: [VNCRemoteDisplay] = []
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteDisplayRegionByID: [UInt32: CGRect] = [:]
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteDisplayRegionOrder: [UInt32] = []
 
     /// The remote cursor shape from the Cursor pseudo-encoding, adopted by
@@ -1034,22 +1035,22 @@ public final class VNCSession {
     /// applications set this to route the
     /// remote clipboard into their own pasteboard handling; leaving it `nil`
     /// (the default) keeps the log-only behavior.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var onServerClipboardText: ((String) -> Void)?
 
     /// Invoked on the main actor with every representation of each remote
     /// clipboard change, including images and rich text.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var onServerClipboardContent: ((VNCClipboardContent) -> Void)?
 
     /// Internal multicast used by package features such as shared clipboard.
     /// The public single callbacks above remain for hosts that consume raw
     /// clipboard events themselves.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var serverClipboardObservers: [UUID: (VNCClipboardContent) -> Void] = [:]
-    @ObservationIgnored
+    @PerceptionIgnored
     private var connectionStateObservers: [UUID: (VNCConnectionState) -> Void] = [:]
-    @ObservationIgnored
+    @PerceptionIgnored
     private var clipboardCapabilityObservers: [UUID: () -> Void] = [:]
 
     /// While `true`, Match Client display-size requests are deferred instead
@@ -1057,7 +1058,7 @@ public final class VNCSession {
     /// (hidden tab, backgrounded window) so transient layout changes never
     /// round-trip a resize to the server; clearing it applies the latest
     /// deferred size once, deduplicated against the last request.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var suspendsRemoteDisplaySizeUpdates: Bool = false {
         didSet {
             guard oldValue, !suspendsRemoteDisplaySizeUpdates,
@@ -1076,7 +1077,7 @@ public final class VNCSession {
     /// secure-mode lock snapshot and FrontBoard kills the process
     /// (0x2BAD45EC). Decoding continues so codec state stays warm; clearing
     /// suspension presents one reconciling frame.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var suspendsDisplayPresentation: Bool = false {
         didSet {
             guard oldValue != suspendsDisplayPresentation else { return }
@@ -1097,7 +1098,7 @@ public final class VNCSession {
     /// app is put away with nothing that should go on sounding, the session
     /// stops playing, and the app can be suspended as one without the mode
     /// would be.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var suspendsRemoteAudio: Bool = false {
         didSet {
             guard oldValue != suspendsRemoteAudio else { return }
@@ -1127,51 +1128,51 @@ public final class VNCSession {
     private var transportSession: TransportSession?
     /// Credentials for the active connection. Kept private so UI code can
     /// offer credential actions without ever reading or displaying the secret.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var activeCredentials: VNCCredentials?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginPromptTracker = AppleLoginPromptTransitionTracker()
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionRetryTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionStabilityTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionLatestFrame: (
         frame: AppleLoginVisionFrame,
         source: String,
         highPerformanceGeneration: UInt64?
     )?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionAttemptCount = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionLastAttemptNanos: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionDetected = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionPromptOffered = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionHighPerformanceGeneration: UInt64?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionInputRecheck = AppleLoginVisionInputRecheck.available
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleLoginVisionKeysTypedSinceRecheck = false
-    @ObservationIgnored
+    @PerceptionIgnored
     var appleLoginVisionAnalysisOverrideForTesting:
         (@Sendable () throws -> AppleLoginTextAnalysis)?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleServerProtocolObserved = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var loginPasswordSendGate = LoginPasswordSendStabilityGate()
-    @ObservationIgnored
+    @PerceptionIgnored
     private var loginPasswordSendStabilityTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var loginPasswordSendScheduledToken:
         LoginPasswordSendStabilityGate.Token?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var loginPasswordSendWatchdogTask: Task<Void, Never>?
     /// Uptime of the most recent display transition affecting the login
     /// send: a Match Client target change, a resize settlement edge, or a
@@ -1179,44 +1180,44 @@ public final class VNCSession {
     /// this has been quiet for the full hysteresis window, so a short stable
     /// gap between resize steps can never half-type a password into a
     /// capture that is about to restart.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastLoginDisplayTransitionNanos: UInt64 = 0
     /// Renderer generation of the most recent committed frame; a change is a
     /// display transition even when no resize request produced it.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastCommittedFrameGeneration: UInt64?
     /// Uptime of the most recent password delivery. Never used to authorize
     /// another send — only to debounce a login-state announcement that the
     /// unlock itself produces moments after a successful delivery.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastLoginPasswordDeliveryNanos: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var loginPasswordPromptRecheckTask: Task<Void, Never>?
     /// Uptime of the newest Apple session-state announcement, regardless of
     /// its content. Apple servers repeat DisplayInfo2 while a layout is
     /// stable, so "an announcement newer than X" is a liveness signal the
     /// prompt debounce can trust over stored state.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastSessionStateAnnouncementNanos: UInt64 = 0
     /// Shared across transport generations: every settled emission funnels
     /// through this one counter, so ordering holds even across a sink
     /// reinstall while an old hop is still in flight.
     private let appleResizeSettledSequencer = SinkEventSequencer()
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleResizeSettledSequenceApplied: UInt64 = 0
     private var framebuffer: Framebuffer?
     private var renderer: FramebufferRenderer?
     var standardFramebufferSize: CGSize? { framebuffer?.size }
     private var videoStreamManager: VideoStreamManager?
     private var secondaryVideoStreamManager: VideoStreamManager?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteAudioPlayer: AppleRemoteAudioPlayer?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleMediaPlaybackSynchronizer: AppleMediaPlaybackSynchronizer?
     private var eventTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteDisplayResizeTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastRequestedClientDisplaySize: RemoteDisplaySize?
 
     /// False from when a desktop of another size is asked of a Mac until the
@@ -1227,12 +1228,12 @@ public final class VNCSession {
     /// begins by encoding the physical display and a remote phone must receive
     /// a multi-megabyte reference picture before it can request its virtual
     /// display.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var preparedClientDisplaySize: RemoteDisplaySize?
     /// The desktop size wanted from a conventional VNC server.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var wantedStandardDesktopSize: StandardDesktopSize?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var standardDesktopSizeTask: Task<Void, Never>?
 
     private struct StandardDesktopSize: Equatable {
@@ -1241,34 +1242,34 @@ public final class VNCSession {
         var scalePercent: Int?
     }
     /// Latest viewport reported while size updates were suspended.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var deferredDisplaySizeUpdate: (viewSize: CGSize, displayScale: CGFloat)?
     /// Single drain task for the ordered input queue. Gesture callbacks are
     /// synchronous, but transport writes are async; one pump prevents a release
     /// from overtaking its press while coalescing stale movement samples.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var inputTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var inputGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var inputQueue = SessionInputQueue()
     private let diagnostics = ConnectionDiagnostics()
     private let logger = VNCLogger(category: "Session")
     /// GPU renderer for the high-performance HEVC screen bands. The
     /// ``RemoteDesktopView`` displays this directly (zero-copy) instead of
     /// pushing a full-screen CGImage through SwiftUI every frame.
-    @ObservationIgnored
+    @PerceptionIgnored
     public let videoBandRenderer = VideoBandLayerRenderer()
     /// Independent renderer for the second Apple media stream. A second
     /// display is a separate HEVC reference chain, not another band of display
     /// one, and must never share its decoder or band compositor.
-    @ObservationIgnored
+    @PerceptionIgnored
     public let secondaryVideoBandRenderer = VideoBandLayerRenderer()
     /// Shows the framebuffer of a Standard or plain VNC connection when the
     /// configuration asks for
     /// ``VNCConfiguration/FramebufferPresentation/layer``. A host adds its
     /// layer to a view and gives it a frame; the session fills it.
-    @ObservationIgnored
+    @PerceptionIgnored
     public let framebufferPresenter = FramebufferSurfacePresenter()
 
     /// How many pictures each video source of each display has decoded.
@@ -1302,75 +1303,75 @@ public final class VNCSession {
     /// thread. At ~3000 packets/s, demux + decode submission on the main actor
     /// backed up the whole pipeline; VideoStreamManager is thread-safe and a
     /// serial queue preserves packet order.
-    @ObservationIgnored
+    @PerceptionIgnored
     private let mediaQueue = DispatchQueue(label: "com.rootshell.vnc.media", qos: .userInitiated)
     /// Serial queue for persistent Zlib/ZRLE decode and framebuffer snapshots.
     /// Keeping it separate from HEVC and the main actor preserves codec order
     /// while input remains responsive during large standard-mode updates.
-    @ObservationIgnored
+    @PerceptionIgnored
     private let framebufferRenderQueue = DispatchQueue(
         label: "com.rootshell.vnc.framebuffer",
         qos: .userInitiated)
-    @ObservationIgnored
+    @PerceptionIgnored
     private var standardFramebufferGeometrySequence: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lastFramebufferRenderDiagnosticNanos: UInt64 = 0
     /// Decides, on the render queue, when a changed framebuffer is shown.
-    @ObservationIgnored
+    @PerceptionIgnored
     private lazy var framebufferPublishScheduler = FramebufferPublishScheduler(
         queue: framebufferRenderQueue,
         timing: framebufferPublishTiming)
     /// How this connection's server delivers framebuffer updates. Every
     /// connection starts by asking for each one.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var framebufferUpdateDelivery = FramebufferUpdateDelivery.requested
-    @ObservationIgnored
+    @PerceptionIgnored
     private var initialFramePresentationTracker =
         StandardInitialFramePresentationTracker()
     /// A zero-sized ServerInit lets Apple display records build the usable
     /// standard-mode union incrementally until a stronger resize source wins.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var acceptsDeferredAppleDisplayGeometry = false
     /// Preserve ordered codec/control state that arrives before usable
     /// geometry. The transport credit is still returned; these rectangles are
     /// replayed ahead of the first renderable batch on the same generation.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var deferredFramebufferRects: [(FramebufferRect, Data)] = []
-    @ObservationIgnored
+    @PerceptionIgnored
     private var deferredFramebufferBytes = 0
     private static let maximumDeferredFramebufferBytes = 64 * 1024 * 1024
     private static let maximumDeferredFramebufferRects = 512
     /// True only after this framebuffer generation has applied a pixel-bearing
     /// batch that satisfies its initial-coverage gate. Reconciliation must not
     /// snapshot a merely allocated (or retained retired) renderer before then.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var standardFramebufferHasPresentablePixels = false
     /// Invalidates framebuffer render and snapshot work when a transport or
     /// renderer is replaced. The last complete `currentImage` may remain
     /// visible during reconnect, but no work from its retired generation may
     /// publish into the replacement connection.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var framebufferPresentationGeneration: UInt64 = 0
     /// Rejects late geometry callbacks from a decoder retired by a newer AVC
     /// negotiation generation.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appliedMediaGeometryGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var reconnectTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var intentionallyDisconnected = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var hasEstablishedConnection = false
     /// Sticky across automatic reconnects for this connection attempt. If a
     /// server accepts a one-picture offer but never starts a video source, the
     /// replacement transport retries its known native four-source profile.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var appleMediaTilesPerFrameOverride: UInt64?
     /// Forced media reconnects since the last healthy media bootstrap. The
     /// video watchdogs tear down a control channel that is doing nothing
     /// wrong, so this bounds how many times a media-only fault is allowed to
     /// cost the user a working session.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var consecutiveMediaBootstrapReconnects = 0
     /// After this many forced media reconnects with no healthy bootstrap in
     /// between, retrying is not working: a third attempt only re-enters the
@@ -1403,11 +1404,11 @@ public final class VNCSession {
     /// Why the server ended the session, when it said.
     public private(set) var remoteEndReason: String?
     #if canImport(UIKit)
-    @ObservationIgnored
+    @PerceptionIgnored
     private var backgroundLifecycleTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var foregroundLifecycleTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var mediaWasBackgrounded = false
 
     /// Whether the session still had a live or recovering connection at the
@@ -1419,7 +1420,7 @@ public final class VNCSession {
     /// happened in between. Without it, resume recovery would revive any
     /// parked failure, including ones the user had already seen and left
     /// alone, simply because they switched apps.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var wasLiveWhenBackgrounded = false
 
     /// Uptime deadline until which a connection loss is attributed to the
@@ -1432,7 +1433,7 @@ public final class VNCSession {
     /// `retry n/8` slot on a failure the network had no part in. While this
     /// deadline is in the future, the first loss reconnects immediately and
     /// does not consume an attempt.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var suspensionResumeDeadlineNanos: UInt64 = 0
 
     /// How long after a foreground edge a loss still counts as suspension
@@ -4738,7 +4739,7 @@ public final class VNCSession {
 
     /// A timing for tests, which must not depend on how busy the machine
     /// running them is.
-    @ObservationIgnored
+    @PerceptionIgnored
     var framebufferPublishTimingForTesting: FramebufferPublishPacer.Timing?
 
     /// The timing of ``FramebufferPublishPacer`` for this connection.

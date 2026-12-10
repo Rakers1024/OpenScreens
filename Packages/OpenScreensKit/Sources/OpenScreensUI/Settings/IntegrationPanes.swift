@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -16,95 +17,97 @@ struct TailscaleSettingsPane: View {
     private typealias Names = TailscaleCredentials.SecretName
 
     var body: some View {
-        @Bindable var settings = model.settings
-        Form {
-            Section {
-                Toggle("Show Tailscale Devices", isOn: $settings.tailscaleEnabled)
-                if settings.tailscaleEnabled {
-                    Toggle("Hide Devices That Are Offline", isOn: $settings.hidesOfflineTailscaleDevices)
-                    LabeledContent("Status") {
-                        HStack(spacing: 8) {
-                            if model.tailscale.isRefreshing {
-                                ProgressView().controlSize(.small)
+        WithPerceptionTracking {
+            @CompatibleBindable var settings = model.settings
+            Form {
+                Section {
+                    Toggle("Show Tailscale Devices", isOn: $settings.tailscaleEnabled)
+                    if settings.tailscaleEnabled {
+                        Toggle("Hide Devices That Are Offline", isOn: $settings.hidesOfflineTailscaleDevices)
+                        LabeledContent("Status") {
+                            HStack(spacing: 8) {
+                                if model.tailscale.isRefreshing {
+                                    ProgressView().controlSize(.small)
+                                }
+                                Text(status)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.trailing)
                             }
-                            Text(status)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.trailing)
                         }
-                    }
-                    Button("Refresh Now") {
-                        Task { await model.tailscale.refresh() }
-                    }
-                    .disabled(model.tailscale.isRefreshing)
-                }
-            } footer: {
-                Text(overview)
-            }
-
-            if settings.tailscaleEnabled {
-                Section {
-                    SecureField(
-                        "Access Token", text: $accessToken,
-                        prompt: Text(savedPrompt(Names.accessToken, otherwise: "tskey-api-…")))
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                    TextField("Tailnet", text: $settings.tailnet, prompt: Text("-"))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                    Link(destination: AppLinks.tailscaleKeys) {
-                        Label("Create an Access Token", systemImage: "arrow.up.forward.square")
-                    }
-                } header: {
-                    Text("Tailscale API")
-                } footer: {
-                    Text("An access token lets OpenScreens read the list of devices in your tailnet, and nothing else is asked of it. Leave the tailnet as “-” to use the one the token belongs to. Access tokens expire after at most 90 days; an OAuth client does not.")
-                }
-
-                Section {
-                    TextField(
-                        "Client ID", text: $clientID,
-                        prompt: Text(savedPrompt(Names.oauthClientID, otherwise: String(localized: "Optional"))))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                    SecureField(
-                        "Client Secret", text: $clientSecret,
-                        prompt: Text(savedPrompt(Names.oauthClientSecret, otherwise: "tskey-client-…")))
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("OAuth Client")
-                } footer: {
-                    Text("Used instead of an access token when both are saved. Give the client read access to devices.")
-                }
-
-                Section {
-                    Button("Save") {
-                        save()
-                    }
-                    .disabled(accessToken.isEmpty && (clientID.isEmpty || clientSecret.isEmpty))
-                    if hasSavedCredentials {
-                        Button("Remove Saved Credentials", role: .destructive) {
-                            removeCredentials()
+                        Button("Refresh Now") {
+                            Task { await model.tailscale.refresh() }
                         }
+                        .disabled(model.tailscale.isRefreshing)
                     }
                 } footer: {
-                    Text("Credentials are kept in your keychain.")
+                    Text(overview)
+                }
+
+                if settings.tailscaleEnabled {
+                    Section {
+                        SecureField(
+                            "Access Token", text: $accessToken,
+                            prompt: Text(savedPrompt(Names.accessToken, otherwise: "tskey-api-…")))
+                            .textContentType(.password)
+                            .autocorrectionDisabled()
+                        TextField("Tailnet", text: $settings.tailnet, prompt: Text("-"))
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        Link(destination: AppLinks.tailscaleKeys) {
+                            Label("Create an Access Token", systemImage: "arrow.up.forward.square")
+                        }
+                    } header: {
+                        Text("Tailscale API")
+                    } footer: {
+                        Text("An access token lets OpenScreens read the list of devices in your tailnet, and nothing else is asked of it. Leave the tailnet as “-” to use the one the token belongs to. Access tokens expire after at most 90 days; an OAuth client does not.")
+                    }
+
+                    Section {
+                        TextField(
+                            "Client ID", text: $clientID,
+                            prompt: Text(savedPrompt(Names.oauthClientID, otherwise: String(localized: "Optional"))))
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        SecureField(
+                            "Client Secret", text: $clientSecret,
+                            prompt: Text(savedPrompt(Names.oauthClientSecret, otherwise: "tskey-client-…")))
+                            .textContentType(.password)
+                            .autocorrectionDisabled()
+                    } header: {
+                        Text("OAuth Client")
+                    } footer: {
+                        Text("Used instead of an access token when both are saved. Give the client read access to devices.")
+                    }
+
+                    Section {
+                        Button("Save") {
+                            save()
+                        }
+                        .disabled(accessToken.isEmpty && (clientID.isEmpty || clientSecret.isEmpty))
+                        if hasSavedCredentials {
+                            Button("Remove Saved Credentials", role: .destructive) {
+                                removeCredentials()
+                            }
+                        }
+                    } footer: {
+                        Text("Credentials are kept in your keychain.")
+                    }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .onAppear(perform: refreshSavedState)
-        .alert("Couldn't Save", isPresented: Binding(
-            get: { saveError != nil },
-            set: { if !$0 { saveError = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(saveError ?? "")
+            .formStyle(.grouped)
+            .onAppear(perform: refreshSavedState)
+            .alert("Couldn't Save", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "")
+            }
         }
     }
 
@@ -219,128 +222,130 @@ struct SSHKeysSettingsPane: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                if let keysProblem {
-                    Text("Your keys could not be read from the keychain. \(keysProblem)")
-                } else if keys.isEmpty {
-                    Text("No keys yet")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(keys) { key in
-                    keyRow(key)
-                }
-                Button("Generate a New Key…", systemImage: "plus") {
-                    nameText = defaultKeyName
-                    naming = .newKey
-                }
-                Button("Import a Key File…", systemImage: "square.and.arrow.down") {
-                    isImporting = true
-                }
-            } header: {
-                Text("Keys")
-            } footer: {
-                Text("A key signs you in to SSH servers without a password. Copy its public key into ~/.ssh/authorized_keys on each computer you tunnel through. Private keys never leave your keychain.")
-            }
-
-            Section {
-                if let hostsProblem {
-                    Text(hostsProblem)
-                    Button("Start a New List", systemImage: "arrow.counterclockwise", role: .destructive) {
-                        startNewHostList()
+        WithPerceptionTracking {
+            Form {
+                Section {
+                    if let keysProblem {
+                        Text("Your keys could not be read from the keychain. \(keysProblem)")
+                    } else if keys.isEmpty {
+                        Text("No keys yet")
+                            .foregroundStyle(.secondary)
                     }
-                } else if hosts.isEmpty {
-                    Text("None yet")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(hosts) { host in
-                    hostRow(host, defaultPort: 22, in: model.knownHosts)
-                }
-            } header: {
-                Text("Trusted Servers")
-            } footer: {
-                if hostsProblem == nil {
-                    Text("SSH servers whose keys you chose to trust. Forget one to be shown its key again the next time you connect.")
-                } else {
-                    Text("Without this list OpenScreens cannot tell whether a server's key has changed, so it will not connect over SSH. A new list starts empty: you are shown each server's key again the next time you connect, and should check it as you did the first time. The old list is kept as a file beside the new one.")
-                }
-            }
-
-            Section {
-                if let computersProblem {
-                    Text(computersProblem)
-                    Button("Start a New List", systemImage: "arrow.counterclockwise", role: .destructive) {
-                        startNewComputerList()
+                    ForEach(keys) { key in
+                        keyRow(key)
                     }
-                } else if computers.isEmpty {
-                    Text("None yet")
-                        .foregroundStyle(.secondary)
+                    Button("Generate a New Key…", systemImage: "plus") {
+                        nameText = defaultKeyName
+                        naming = .newKey
+                    }
+                    Button("Import a Key File…", systemImage: "square.and.arrow.down") {
+                        isImporting = true
+                    }
+                } header: {
+                    Text("Keys")
+                } footer: {
+                    Text("A key signs you in to SSH servers without a password. Copy its public key into ~/.ssh/authorized_keys on each computer you tunnel through. Private keys never leave your keychain.")
                 }
-                ForEach(computers) { computer in
-                    hostRow(computer, defaultPort: Computer.defaultPort, in: model.trustedServers)
+
+                Section {
+                    if let hostsProblem {
+                        Text(hostsProblem)
+                        Button("Start a New List", systemImage: "arrow.counterclockwise", role: .destructive) {
+                            startNewHostList()
+                        }
+                    } else if hosts.isEmpty {
+                        Text("None yet")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(hosts) { host in
+                        hostRow(host, defaultPort: 22, in: model.knownHosts)
+                    }
+                } header: {
+                    Text("Trusted Servers")
+                } footer: {
+                    if hostsProblem == nil {
+                        Text("SSH servers whose keys you chose to trust. Forget one to be shown its key again the next time you connect.")
+                    } else {
+                        Text("Without this list OpenScreens cannot tell whether a server's key has changed, so it will not connect over SSH. A new list starts empty: you are shown each server's key again the next time you connect, and should check it as you did the first time. The old list is kept as a file beside the new one.")
+                    }
                 }
-            } header: {
-                Text("Trusted Computers")
-            } footer: {
-                if computersProblem == nil {
-                    Text("Computers whose screen sharing protects itself with a certificate or a key of its own, as VNC servers on Linux, Windows and Raspberry Pi do, and which you chose to trust. Forget one to be shown its fingerprint again the next time you connect.")
-                } else {
-                    Text("Without this list OpenScreens cannot tell whether one of these computers has changed its certificate or key, so it will not connect to them. A new list starts empty, and the old one is kept as a file beside it.")
+
+                Section {
+                    if let computersProblem {
+                        Text(computersProblem)
+                        Button("Start a New List", systemImage: "arrow.counterclockwise", role: .destructive) {
+                            startNewComputerList()
+                        }
+                    } else if computers.isEmpty {
+                        Text("None yet")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(computers) { computer in
+                        hostRow(computer, defaultPort: Computer.defaultPort, in: model.trustedServers)
+                    }
+                } header: {
+                    Text("Trusted Computers")
+                } footer: {
+                    if computersProblem == nil {
+                        Text("Computers whose screen sharing protects itself with a certificate or a key of its own, as VNC servers on Linux, Windows and Raspberry Pi do, and which you chose to trust. Forget one to be shown its fingerprint again the next time you connect.")
+                    } else {
+                        Text("Without this list OpenScreens cannot tell whether one of these computers has changed its certificate or key, so it will not connect to them. A new list starts empty, and the old one is kept as a file beside it.")
+                    }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .disabled(isUnlocking)
-        .overlay {
-            if isUnlocking {
-                ProgressView("Unlocking the key…")
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 16)
-                    .glassPanel(cornerRadius: 18)
+            .formStyle(.grouped)
+            .disabled(isUnlocking)
+            .overlay {
+                if isUnlocking {
+                    ProgressView("Unlocking the key…")
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 16)
+                        .glassPanel(cornerRadius: 18)
+                }
             }
-        }
-        .onAppear(perform: reload)
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.data, .text]) { result in
-            guard case .success(let url) = result else { return }
-            importKey(from: url)
-        }
-        .alert(
-            namingTitle,
-            isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
-            presenting: naming
-        ) { purpose in
-            TextField("Name", text: $nameText)
-            Button(purpose.id == "new" ? "Generate" : "Rename") {
-                finishNaming(purpose)
+            .onAppear(perform: reload)
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.data, .text]) { result in
+                guard case .success(let url) = result else { return }
+                importKey(from: url)
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { purpose in
-            if case .newKey = purpose {
-                Text("OpenScreens creates an Ed25519 key and keeps it in your keychain.")
+            .alert(
+                namingTitle,
+                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+                presenting: naming
+            ) { purpose in
+                TextField("Name", text: $nameText)
+                Button(purpose.id == "new" ? "Generate" : "Rename") {
+                    finishNaming(purpose)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { purpose in
+                if case .newKey = purpose {
+                    Text("OpenScreens creates an Ed25519 key and keeps it in your keychain.")
+                }
             }
-        }
-        .alert(
-            "Passphrase for “\(pendingImport?.name ?? "")”",
-            isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
-            presenting: pendingImport
-        ) { pending in
-            SecureField("Passphrase", text: $passphrase)
-            Button("Import") {
-                add(pending, passphrase: passphrase)
+            .alert(
+                "Passphrase for “\(pendingImport?.name ?? "")”",
+                isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
+                presenting: pendingImport
+            ) { pending in
+                SecureField("Passphrase", text: $passphrase)
+                Button("Import") {
+                    add(pending, passphrase: passphrase)
+                }
+                Button("Cancel", role: .cancel) {
+                    passphrase = ""
+                }
+            } message: { _ in
+                Text("The key is stored without its passphrase, protected by your keychain instead.")
             }
-            Button("Cancel", role: .cancel) {
-                passphrase = ""
+            .alert("SSH Keys", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
             }
-        } message: { _ in
-            Text("The key is stored without its passphrase, protected by your keychain instead.")
-        }
-        .alert("SSH Keys", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
         }
     }
 

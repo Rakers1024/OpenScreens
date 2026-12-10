@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import SwiftUI
 import UIKit
 
@@ -10,7 +11,7 @@ import UIKit
 /// a system before iOS 27.1, so what is only for a folding phone stays out
 /// of their way.
 @MainActor
-@Observable
+@Perceptible
 final class DeviceHinge {
     static let shared = DeviceHinge()
 

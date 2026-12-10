@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -47,7 +48,7 @@ struct ComputerCard: View {
         }
         .contentShape(.rect(cornerRadius: 22, style: .continuous))
         .scaleEffect(isHovering ? 1.015 : 1)
-        .animation(.smooth(duration: 0.18), value: isHovering)
+        .animation(.compatibleSmooth(duration: 0.18), value: isHovering)
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
@@ -104,37 +105,39 @@ struct ComputerRow: View {
     let computer: Computer
 
     var body: some View {
-        HStack(spacing: 12) {
-            ComputerIcon(kind: computer.kind, color: computer.accentColor, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(computer.displayName)
-                        .font(.body.weight(.medium))
-                        .lineLimit(1)
-                    if computer.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
-                            .accessibilityLabel("Favorite")
+        WithPerceptionTracking {
+            HStack(spacing: 12) {
+                ComputerIcon(kind: computer.kind, color: computer.accentColor, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(computer.displayName)
+                            .font(.body.weight(.medium))
+                            .lineLimit(1)
+                        if computer.isFavorite {
+                            Image(systemName: "star.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.yellow)
+                                .accessibilityLabel("Favorite")
+                        }
                     }
+                    Text(computer.displayAddress)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
-                Text(computer.displayAddress)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                if model.sessions.session(for: computer.id)?.isConnected ?? false {
+                    StatusPill("Connected", color: .green)
+                } else if let last = computer.lastConnectedAt {
+                    Text(last.relativeDescription)
+                        .font(.footnote)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
             }
-            Spacer(minLength: 8)
-            if model.sessions.session(for: computer.id)?.isConnected ?? false {
-                StatusPill("Connected", color: .green)
-            } else if let last = computer.lastConnectedAt {
-                Text(last.relativeDescription)
-                    .font(.footnote)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-            }
+            .padding(.vertical, 3)
+            .contentShape(.rect)
         }
-        .padding(.vertical, 3)
-        .contentShape(.rect)
     }
 }

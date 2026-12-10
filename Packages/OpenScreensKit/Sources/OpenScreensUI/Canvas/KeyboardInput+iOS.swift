@@ -1,4 +1,5 @@
 #if os(iOS)
+import Perception
 import GameController
 import OpenScreensCore
 import SwiftUI
@@ -381,10 +382,10 @@ struct AccessoryKeyLabel: View {
 }
 
 /// Watches for hardware keyboards coming and going.
-@Observable
+@Perceptible
 final class HardwareKeyboardMonitor {
     private(set) var isAttached = GCKeyboard.coalesced != nil
-    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+    @PerceptionIgnored private var observers: [any NSObjectProtocol] = []
 
     init() {
         let center = NotificationCenter.default

@@ -1,11 +1,11 @@
+import Perception
 import Foundation
-import Observation
 import OpenScreensCore
 
 /// The app's shared state: the library, preferences, credentials and every
 /// open session. One instance is created at launch and placed in the
 /// environment.
-@Observable
+@Perceptible
 public final class AppModel {
     public let library: LibraryStore
     public let settings: AppSettings
@@ -41,10 +41,10 @@ public final class AppModel {
     /// and screenshots do not show anyone's actual network.
     public var sampleDiscovery: SampleDiscovery?
 
-    @ObservationIgnored private var settingsTask: Task<Void, Never>?
+    @PerceptionIgnored private var settingsTask: Task<Void, Never>?
     #if os(macOS)
     /// Finds and installs updates, and tells ``updates`` where they stand.
-    @ObservationIgnored private var updater: SparkleUpdater?
+    @PerceptionIgnored private var updater: SparkleUpdater?
     #endif
 
     /// A link waiting to be opened. Set from wherever the request arrives —
@@ -175,7 +175,7 @@ public final class AppModel {
     }
 
     #if DEBUG
-    @ObservationIgnored private var hasShownWhatsNewOnRequest = false
+    @PerceptionIgnored private var hasShownWhatsNewOnRequest = false
     #endif
 
     /// The notes have been read.
@@ -332,21 +332,21 @@ public struct SampleDiscovery: Sendable {
 }
 
 /// Every open session.
-@Observable
+@Perceptible
 public final class SessionManager {
     public private(set) var sessions: [RemoteSession] = []
 
-    @ObservationIgnored private let library: LibraryStore
-    @ObservationIgnored private let credentials: CredentialStore
-    @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private let sshKeys: SSHKeyStore
-    @ObservationIgnored private let knownHosts: KnownHostsStore
-    @ObservationIgnored private let trustedServers: KnownHostsStore
-    @ObservationIgnored private let previews: PreviewStore
+    @PerceptionIgnored private let library: LibraryStore
+    @PerceptionIgnored private let credentials: CredentialStore
+    @PerceptionIgnored private let settings: AppSettings
+    @PerceptionIgnored private let sshKeys: SSHKeyStore
+    @PerceptionIgnored private let knownHosts: KnownHostsStore
+    @PerceptionIgnored private let trustedServers: KnownHostsStore
+    @PerceptionIgnored private let previews: PreviewStore
     /// Asked whether a session counts as a use of the app, with how long
     /// ago it connected: when it is closed while it is connected, and when
     /// the app is left with it open.
-    @ObservationIgnored var sessionCountsAsUse: ((TimeInterval) -> Bool)?
+    @PerceptionIgnored var sessionCountsAsUse: ((TimeInterval) -> Bool)?
 
     init(
         library: LibraryStore,

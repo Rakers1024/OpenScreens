@@ -1,6 +1,6 @@
+import Perception
 import CoreGraphics
 import Foundation
-import Observation
 import OpenScreensCore
 import QuartzCore
 import RFBProtocol
@@ -18,7 +18,7 @@ import SystemConfiguration
 /// to ask for credentials, turns a computer's settings into an engine
 /// configuration, and is the single place input passes through on its way to
 /// the remote computer — which is what lets "observe only" be absolute.
-@Observable
+@Perceptible
 public final class RemoteSession: Identifiable {
 
     public enum Phase: Equatable {
@@ -90,7 +90,7 @@ public final class RemoteSession: Identifiable {
     public private(set) var isSaved: Bool
     /// Whether settings changed during the session are written back to the
     /// library. False for sessions opened with one-off overrides.
-    @ObservationIgnored private let persistsSettings: Bool
+    @PerceptionIgnored private let persistsSettings: Bool
 
     /// The engine session. Canvases read its layers and frames directly.
     public let engine: VNCSession
@@ -115,8 +115,8 @@ public final class RemoteSession: Identifiable {
     /// Asked whether a stretch of this length counts as a use of the app:
     /// when the session is closed while it is connected, and when the app
     /// is left or quit with it open. A session counts once.
-    @ObservationIgnored var countsAsUse: ((TimeInterval) -> Bool)?
-    @ObservationIgnored private var hasCountedAsUse = false
+    @PerceptionIgnored var countsAsUse: ((TimeInterval) -> Bool)?
+    @PerceptionIgnored private var hasCountedAsUse = false
 
     /// Incremented to ask the canvas to take keyboard focus back, for example
     /// after a sheet that was typing into a local field has closed.
@@ -130,22 +130,22 @@ public final class RemoteSession: Identifiable {
     /// Standard can say so.
     public private(set) var requestedQuality: QualityMode
 
-    @ObservationIgnored private let library: LibraryStore
-    @ObservationIgnored private let credentials: CredentialStore
-    @ObservationIgnored private let appSettings: AppSettings
-    @ObservationIgnored private let sshKeys: SSHKeyStore
-    @ObservationIgnored private let knownHosts: KnownHostsStore
-    @ObservationIgnored private let trustedServers: KnownHostsStore
-    @ObservationIgnored private let previews: PreviewStore
+    @PerceptionIgnored private let library: LibraryStore
+    @PerceptionIgnored private let credentials: CredentialStore
+    @PerceptionIgnored private let appSettings: AppSettings
+    @PerceptionIgnored private let sshKeys: SSHKeyStore
+    @PerceptionIgnored private let knownHosts: KnownHostsStore
+    @PerceptionIgnored private let trustedServers: KnownHostsStore
+    @PerceptionIgnored private let previews: PreviewStore
     /// Why an attempt ended, when it ended over the computer's certificate
     /// or key and not over a password.
-    @ObservationIgnored private var identityFailure: String?
+    @PerceptionIgnored private var identityFailure: String?
     /// Whether the user was asked about the computer's certificate or key
     /// during the attempt under way, and agreed to it.
-    @ObservationIgnored private var identityWasJustTrusted = false
+    @PerceptionIgnored private var identityWasJustTrusted = false
     /// What to sign in with again, when the attempt ended while the user
     /// was still being asked about the computer's certificate or key.
-    @ObservationIgnored private var attemptEndedWhileAsking: (username: String?, password: String, remember: Bool)?
+    @PerceptionIgnored private var attemptEndedWhileAsking: (username: String?, password: String, remember: Bool)?
 
     private var credentialPrompt: CredentialPrompt?
     private var hostKeyPrompt: HostKeyPrompt?
@@ -157,55 +157,55 @@ public final class RemoteSession: Identifiable {
     private var hasEnded = false
     private var isStarting = false
     /// Whether ``start()`` has gone ahead once. See ``startIfNeverStarted()``.
-    @ObservationIgnored private var wasStarted = false
+    @PerceptionIgnored private var wasStarted = false
 
-    @ObservationIgnored private var connectTask: Task<Void, Never>?
-    @ObservationIgnored private var connectAttempt = 0
-    @ObservationIgnored private var observationTask: Task<Void, Never>?
-    @ObservationIgnored private var statisticsTask: Task<Void, Never>?
-    @ObservationIgnored private var pendingCredentials: (username: String?, password: String, remember: Bool)?
+    @PerceptionIgnored private var connectTask: Task<Void, Never>?
+    @PerceptionIgnored private var connectAttempt = 0
+    @PerceptionIgnored private var observationTask: Task<Void, Never>?
+    @PerceptionIgnored private var statisticsTask: Task<Void, Never>?
+    @PerceptionIgnored private var pendingCredentials: (username: String?, password: String, remember: Bool)?
     /// A quick connection's password belongs only to its live session.
-    @ObservationIgnored private var quickCredentials: (username: String?, password: String)?
+    @PerceptionIgnored private var quickCredentials: (username: String?, password: String)?
     /// What the user typed when asked to sign in to the SSH server.
-    @ObservationIgnored private var enteredTunnelCredentials: (username: String, password: String, remember: Bool)?
-    @ObservationIgnored private var hostKeyAnswer: CheckedContinuation<Bool, Never>?
-    @ObservationIgnored private var sessionChoiceAnswer: CheckedContinuation<VNCAppleSessionChoice?, Never>?
+    @PerceptionIgnored private var enteredTunnelCredentials: (username: String, password: String, remember: Bool)?
+    @PerceptionIgnored private var hostKeyAnswer: CheckedContinuation<Bool, Never>?
+    @PerceptionIgnored private var sessionChoiceAnswer: CheckedContinuation<VNCAppleSessionChoice?, Never>?
     /// What the user chose when they connected. The engine's own
     /// reconnections are put the same question and get the same answer.
-    @ObservationIgnored private var chosenSession: VNCAppleSessionChoice?
+    @PerceptionIgnored private var chosenSession: VNCAppleSessionChoice?
     /// Who the Mac is asking to share the console the user chose, while it
     /// waits for their answer: their name, or nothing when the Mac gave none.
     private var consoleUserBeingAsked: String?
     /// Whether the connection signed in with an account, whose password is
     /// what a Mac's login window takes. A VNC password is not.
     private var signedInWithAccount = false
-    @ObservationIgnored private var lastViewSize: CGSize = .zero
+    @PerceptionIgnored private var lastViewSize: CGSize = .zero
     /// Whether two displays are shown beside or above each other. Follows
     /// the shape of the view, and so what size was asked for each.
     private var displayAxis: DisplayArrangement.Axis = .sideBySide
-    @ObservationIgnored private var lastDisplayScale: CGFloat = 2
+    @PerceptionIgnored private var lastDisplayScale: CGFloat = 2
     /// Checks, a while after a desktop size was asked for, that the Mac made
     /// a desktop of that size.
-    @ObservationIgnored private var desktopSizeCheck: Task<Void, Never>?
+    @PerceptionIgnored private var desktopSizeCheck: Task<Void, Never>?
     /// What the check under way, or the last one, was about.
-    @ObservationIgnored private var checkedDesktopRequest: DesktopRequest?
+    @PerceptionIgnored private var checkedDesktopRequest: DesktopRequest?
     /// The size a VNC server's desktop had when this session first reached
     /// it, to put it back to when the user stops fitting it to the view.
-    @ObservationIgnored private var desktopSizeAtConnect: CGSize?
+    @PerceptionIgnored private var desktopSizeAtConnect: CGSize?
     /// Waits out a fold before asking the remote computer for another
     /// desktop. See ``settleDisplaySizeRequest()``.
-    @ObservationIgnored private var displaySizeSettler = ResizeSettler<CGSize>()
-    @ObservationIgnored private var displaySizeRequest: Task<Void, Never>?
+    @PerceptionIgnored private var displaySizeSettler = ResizeSettler<CGSize>()
+    @PerceptionIgnored private var displaySizeRequest: Task<Void, Never>?
     /// Whether the remote computer has been told what size to make yet, which
     /// is what makes the first size reported asked for at once.
-    @ObservationIgnored private var hasAskedForDisplaySize = false
+    @PerceptionIgnored private var hasAskedForDisplaySize = false
     /// When the device was last found held a different way: a fold, which
     /// passes the window through a run of sizes. See ``isFolding``.
-    @ObservationIgnored private var lastFold: TimeInterval?
+    @PerceptionIgnored private var lastFold: TimeInterval?
     /// How many times the remote computer has been asked for a desktop to
     /// fit the view, and for which size last.
-    @ObservationIgnored private(set) var displaySizeRequestCount = 0
-    @ObservationIgnored private(set) var lastRequestedViewSize: CGSize?
+    @PerceptionIgnored private(set) var displaySizeRequestCount = 0
+    @PerceptionIgnored private(set) var lastRequestedViewSize: CGSize?
 
     private struct DesktopRequest: Equatable {
         var room: CGSize
@@ -214,10 +214,10 @@ public final class RemoteSession: Identifiable {
     /// Macs that answered a desktop sized for a small screen with one of
     /// their own choosing. For as long as the app runs they are asked for
     /// the size every Mac gives.
-    @ObservationIgnored static var refusesSmallDesktops: Set<Computer.ID> = []
-    @ObservationIgnored private var didRunConnectActions = false
-    @ObservationIgnored private var lastStatisticsSample: (pictures: [[UInt32: UInt64]], shown: UInt64, date: Date)?
-    @ObservationIgnored private lazy var pointerHandler = TouchInputHandler(
+    @PerceptionIgnored static var refusesSmallDesktops: Set<Computer.ID> = []
+    @PerceptionIgnored private var didRunConnectActions = false
+    @PerceptionIgnored private var lastStatisticsSample: (pictures: [[UInt32: UInt64]], shown: UInt64, date: Date)?
+    @PerceptionIgnored private lazy var pointerHandler = TouchInputHandler(
         sendPointerEvent: { [weak self] mask, x, y in
             if mask != 0 {
                 self?.declineLoginWindowPassword()
@@ -529,7 +529,7 @@ public final class RemoteSession: Identifiable {
     }
 
     #if os(iOS)
-    @ObservationIgnored private var lifecycleTasks: [Task<Void, Never>] = []
+    @PerceptionIgnored private var lifecycleTasks: [Task<Void, Never>] = []
 
     /// Has the engine draw nothing while the device may be locked, which
     /// with Picture in Picture the app can be running for. A frame drawn
@@ -1658,15 +1658,15 @@ public final class RemoteSession: Identifiable {
         pointerHandler.handleGesture(kind: kind, x: wire.x, y: wire.y)
     }
 
-    @ObservationIgnored private var scrollRemainder = FractionAccumulator()
-    @ObservationIgnored private var pointerButtonsDown: PointerButtons = []
+    @PerceptionIgnored private var scrollRemainder = FractionAccumulator()
+    @PerceptionIgnored private var pointerButtonsDown: PointerButtons = []
 
     // MARK: - A Mac's trackpad gestures
 
     /// How far a pinch has gone, as a factor, and how many zoom steps it has
     /// been sent as, where it has to be sent as keys.
-    @ObservationIgnored private var pinchScale: CGFloat = 1
-    @ObservationIgnored private var pinchStepsSent = 0
+    @PerceptionIgnored private var pinchScale: CGFloat = 1
+    @PerceptionIgnored private var pinchStepsSent = 0
 
     /// A pinch on a trackpad: a Mac's own pinch to zoom, which zooms a map, a
     /// photo or a page smoothly and around the pointer. Where the Mac does
@@ -1799,7 +1799,7 @@ public final class RemoteSession: Identifiable {
 
     /// What a physical keyboard is doing, turned into key events for the
     /// remote computer.
-    @ObservationIgnored private var keyboard = HardwareKeyboard(
+    @PerceptionIgnored private var keyboard = HardwareKeyboard(
         configuration: HardwareKeyboard.Configuration(remoteIsMac: false, convention: .standard))
 
     /// Whether the remote computer is a Mac running Apple's server, which
@@ -2197,7 +2197,7 @@ public final class RemoteSession: Identifiable {
     /// Where the files of finished downloads were put, by transfer.
     public private(set) var fetchedFiles: [UUID: [URL]] = [:]
     /// Files being sent that the system lent access to, by transfer.
-    @ObservationIgnored private var scopedFiles: [UUID: [URL]] = [:]
+    @PerceptionIgnored private var scopedFiles: [UUID: [URL]] = [:]
 
     /// Puts files copied back from a Mac where the user will look for them:
     /// the Downloads folder on a Mac. On iPhone and iPad they wait where

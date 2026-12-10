@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -30,59 +31,61 @@ public struct SettingsView: View {
     #endif
 
     public var body: some View {
-        #if os(macOS)
-        TabView(selection: $pane) {
-            Tab("General", systemImage: "gearshape", value: Pane.general) {
+        WithPerceptionTracking {
+            #if os(macOS)
+            TabView(selection: $pane) {
                 GeneralSettingsPane()
-            }
-            Tab("Connections", systemImage: "slider.horizontal.3", value: Pane.connections) {
+                    .tabItem { Label("General", systemImage: "gearshape") }
+                    .tag(Pane.general)
                 DefaultConnectionPane()
-            }
-            Tab("Shortcuts", systemImage: "command", value: Pane.shortcuts) {
+                    .tabItem { Label("Connections", systemImage: "slider.horizontal.3") }
+                    .tag(Pane.connections)
                 ShortcutsSettingsPane()
-            }
-            Tab("Tailscale", systemImage: "point.3.connected.trianglepath.dotted", value: Pane.tailscale) {
+                    .tabItem { Label("Shortcuts", systemImage: "command") }
+                    .tag(Pane.shortcuts)
                 TailscaleSettingsPane()
-            }
-            Tab("SSH Keys", systemImage: "key", value: Pane.sshKeys) {
+                    .tabItem { Label("Tailscale", systemImage: "point.3.connected.trianglepath.dotted") }
+                    .tag(Pane.tailscale)
                 SSHKeysSettingsPane()
-            }
-            Tab("Privacy", systemImage: "hand.raised", value: Pane.privacy) {
+                    .tabItem { Label("SSH Keys", systemImage: "key") }
+                    .tag(Pane.sshKeys)
                 PrivacySettingsPane()
-            }
-            if model.updates.canUpdate {
-                Tab("Updates", systemImage: "arrow.down.circle", value: Pane.updates) {
+                    .tabItem { Label("Privacy", systemImage: "hand.raised") }
+                    .tag(Pane.privacy)
+                if model.updates.canUpdate {
                     UpdatesSettingsPane()
+                        .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
+                        .tag(Pane.updates)
                 }
-            }
-            Tab("About", systemImage: "info.circle", value: Pane.about) {
                 AboutPane()
+                    .tabItem { Label("About", systemImage: "info.circle") }
+                    .tag(Pane.about)
             }
-        }
-        .scenePadding()
-        .frame(width: 620, height: 560)
-        #else
-        NavigationStack {
-            List {
-                StarSection()
-                Section {
-                    link("General", "gearshape") { GeneralSettingsPane() }
-                    link("Connection Defaults", "slider.horizontal.3") { DefaultConnectionPane() }
-                    link("Shortcuts", "command") { ShortcutsSettingsPane() }
+            .scenePadding()
+            .frame(width: 620, height: 560)
+            #else
+            NavigationStack {
+                List {
+                    StarSection()
+                    Section {
+                        link("General", "gearshape") { GeneralSettingsPane() }
+                        link("Connection Defaults", "slider.horizontal.3") { DefaultConnectionPane() }
+                        link("Shortcuts", "command") { ShortcutsSettingsPane() }
+                    }
+                    Section {
+                        link("Tailscale", "point.3.connected.trianglepath.dotted") { TailscaleSettingsPane() }
+                        link("SSH Keys", "key") { SSHKeysSettingsPane() }
+                    }
+                    Section {
+                        link("Privacy & Backup", "hand.raised") { PrivacySettingsPane() }
+                        link("About", "info.circle") { AboutPane() }
+                    }
+                    FollowSection()
                 }
-                Section {
-                    link("Tailscale", "point.3.connected.trianglepath.dotted") { TailscaleSettingsPane() }
-                    link("SSH Keys", "key") { SSHKeysSettingsPane() }
-                }
-                Section {
-                    link("Privacy & Backup", "hand.raised") { PrivacySettingsPane() }
-                    link("About", "info.circle") { AboutPane() }
-                }
-                FollowSection()
+                .navigationTitle("Settings")
             }
-            .navigationTitle("Settings")
+            #endif
         }
-        #endif
     }
 
     #if os(iOS)
@@ -108,38 +111,40 @@ struct GeneralSettingsPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var settings = model.settings
-        Form {
-            Section("Library") {
-                Picker("Layout", selection: $settings.libraryLayout) {
-                    ForEach(LibraryLayout.allCases) { layout in
-                        Text(layout.title).tag(layout)
+        WithPerceptionTracking {
+            @CompatibleBindable var settings = model.settings
+            Form {
+                Section("Library") {
+                    Picker("Layout", selection: $settings.libraryLayout) {
+                        ForEach(LibraryLayout.allCases) { layout in
+                            Text(layout.title).tag(layout)
+                        }
                     }
-                }
-                Picker("Sort By", selection: $settings.librarySort) {
-                    ForEach(LibrarySort.allCases) { sort in
-                        Text(sort.title).tag(sort)
+                    Picker("Sort By", selection: $settings.librarySort) {
+                        ForEach(LibrarySort.allCases) { sort in
+                            Text(sort.title).tag(sort)
+                        }
                     }
+                    Toggle("Show Nearby Computers", isOn: $settings.showsNearbyComputers)
+                    #if os(macOS)
+                    Toggle("Show OpenScreens in the Menu Bar", isOn: $settings.showsMenuBarItem)
+                    #endif
                 }
-                Toggle("Show Nearby Computers", isOn: $settings.showsNearbyComputers)
-                #if os(macOS)
-                Toggle("Show OpenScreens in the Menu Bar", isOn: $settings.showsMenuBarItem)
-                #endif
-            }
 
-            Section {
-                Toggle("Keep This Device Awake While Connected", isOn: $settings.keepsDisplayAwake)
-                Toggle("Ask Before Disconnecting", isOn: $settings.confirmsDisconnect)
-                Toggle("Show Connection Statistics", isOn: $settings.showsStatisticsOverlay)
-                #if os(iOS)
-                Toggle("Haptic Feedback", isOn: $settings.hapticFeedback)
-                SessionControlsPositionPicker(edge: $settings.sessionControlsEdge)
-                #endif
-            } header: {
-                Text("Sessions")
+                Section {
+                    Toggle("Keep This Device Awake While Connected", isOn: $settings.keepsDisplayAwake)
+                    Toggle("Ask Before Disconnecting", isOn: $settings.confirmsDisconnect)
+                    Toggle("Show Connection Statistics", isOn: $settings.showsStatisticsOverlay)
+                    #if os(iOS)
+                    Toggle("Haptic Feedback", isOn: $settings.hapticFeedback)
+                    SessionControlsPositionPicker(edge: $settings.sessionControlsEdge)
+                    #endif
+                } header: {
+                    Text("Sessions")
+                }
             }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -149,22 +154,24 @@ struct DefaultConnectionPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var settings = model.settings
-        Form {
-            Section {
-                EmptyView()
-            } footer: {
-                Text("New computers and quick connections start with these settings. Each computer keeps its own copy afterwards.")
-            }
-            ConnectionSettingsForm(settings: $settings.defaultConnection, kind: .mac)
-            Section {
-                Button("Restore Defaults") {
-                    settings.defaultConnection = ConnectionSettings()
+        WithPerceptionTracking {
+            @CompatibleBindable var settings = model.settings
+            Form {
+                Section {
+                    EmptyView()
+                } footer: {
+                    Text("New computers and quick connections start with these settings. Each computer keeps its own copy afterwards.")
                 }
-                .disabled(settings.defaultConnection == ConnectionSettings())
+                ConnectionSettingsForm(settings: $settings.defaultConnection, kind: .mac)
+                Section {
+                    Button("Restore Defaults") {
+                        settings.defaultConnection = ConnectionSettings()
+                    }
+                    .disabled(settings.defaultConnection == ConnectionSettings())
+                }
             }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -175,52 +182,54 @@ struct ShortcutsSettingsPane: View {
     @State private var editing: RemoteShortcut?
 
     var body: some View {
-        Form {
-            Section {
-                if model.settings.customShortcuts.isEmpty {
-                    Text("No custom shortcuts yet.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(model.settings.customShortcuts) { shortcut in
-                    Button {
-                        editing = shortcut
-                    } label: {
-                        HStack {
-                            Label(shortcut.name, systemImage: shortcut.symbolName)
-                            Spacer()
-                            KeyCap(shortcut.keyString)
-                        }
-                        .contentShape(.rect)
+        WithPerceptionTracking {
+            Form {
+                Section {
+                    if model.settings.customShortcuts.isEmpty {
+                        Text("No custom shortcuts yet.")
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            model.settings.customShortcuts.removeAll { $0.id == shortcut.id }
+                    ForEach(model.settings.customShortcuts) { shortcut in
+                        Button {
+                            editing = shortcut
+                        } label: {
+                            HStack {
+                                Label(shortcut.name, systemImage: shortcut.symbolName)
+                                Spacer()
+                                KeyCap(shortcut.keyString)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                model.settings.customShortcuts.removeAll { $0.id == shortcut.id }
+                            }
                         }
                     }
+                    .onDelete { offsets in
+                        model.settings.customShortcuts.remove(atOffsets: offsets)
+                    }
+                    .onMove { offsets, destination in
+                        model.settings.customShortcuts.move(fromOffsets: offsets, toOffset: destination)
+                    }
+                    Button("Add Shortcut", systemImage: "plus") {
+                        editing = RemoteShortcut(name: "", modifiers: [.command], key: .character("k"))
+                    }
+                } header: {
+                    Text("My Shortcuts")
+                } footer: {
+                    Text("Your shortcuts appear at the top of the Shortcuts menu in every session, alongside the built-in ones for each kind of computer.")
                 }
-                .onDelete { offsets in
-                    model.settings.customShortcuts.remove(atOffsets: offsets)
-                }
-                .onMove { offsets, destination in
-                    model.settings.customShortcuts.move(fromOffsets: offsets, toOffset: destination)
-                }
-                Button("Add Shortcut", systemImage: "plus") {
-                    editing = RemoteShortcut(name: "", modifiers: [.command], key: .character("k"))
-                }
-            } header: {
-                Text("My Shortcuts")
-            } footer: {
-                Text("Your shortcuts appear at the top of the Shortcuts menu in every session, alongside the built-in ones for each kind of computer.")
             }
-        }
-        .formStyle(.grouped)
-        .sheet(item: $editing) { shortcut in
-            ShortcutEditor(shortcut: shortcut) { saved in
-                if let index = model.settings.customShortcuts.firstIndex(where: { $0.id == saved.id }) {
-                    model.settings.customShortcuts[index] = saved
-                } else {
-                    model.settings.customShortcuts.append(saved)
+            .formStyle(.grouped)
+            .sheet(item: $editing) { shortcut in
+                ShortcutEditor(shortcut: shortcut) { saved in
+                    if let index = model.settings.customShortcuts.firstIndex(where: { $0.id == saved.id }) {
+                        model.settings.customShortcuts[index] = saved
+                    } else {
+                        model.settings.customShortcuts.append(saved)
+                    }
                 }
             }
         }
@@ -295,7 +304,7 @@ private struct ShortcutEditor: View {
                             #if os(iOS)
                             .textInputAutocapitalization(.never)
                             #endif
-                            .onChange(of: character) { _, value in
+                            .onValueChange(of: character) { _, value in
                                 if value.count > 1 { character = String(value.suffix(1)) }
                             }
                     case .special:
@@ -382,106 +391,108 @@ struct PrivacySettingsPane: View {
     @State private var backups: [LibraryStore.BackupFile] = []
 
     var body: some View {
-        @Bindable var settings = model.settings
-        Form {
-            Section {
-                Toggle(BiometricGate.requirementTitle, isOn: $settings.requiresAuthentication)
-                Toggle("Remember What Each Screen Looked Like", isOn: $settings.savesSessionPreviews)
-                Button("Clear Saved Previews") {
-                    model.previews.removeAll()
-                }
-            } header: {
-                Text("Privacy")
-            } footer: {
-                Text("Previews are small pictures of each computer's screen from your last session, shown in the library. They stay on this device.")
-            }
-
-            Section {
-                Toggle("Sync Library with iCloud", isOn: $settings.syncsWithICloud)
-                if settings.syncsWithICloud {
-                    LabeledContent("Status") {
-                        Text(syncStatus)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.trailing)
+        WithPerceptionTracking {
+            @CompatibleBindable var settings = model.settings
+            Form {
+                Section {
+                    Toggle(BiometricGate.requirementTitle, isOn: $settings.requiresAuthentication)
+                    Toggle("Remember What Each Screen Looked Like", isOn: $settings.savesSessionPreviews)
+                    Button("Clear Saved Previews") {
+                        model.previews.removeAll()
                     }
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Previews are small pictures of each computer's screen from your last session, shown in the library. They stay on this device.")
                 }
-            } header: {
-                Text("iCloud")
-            } footer: {
-                Text("Keeps your computers and groups the same on all your devices. Passwords are never part of that: they stay in your keychain, and travel between devices only through iCloud Keychain if you use it.")
-            }
 
-            Section {
-                Button("Export Library…", systemImage: "square.and.arrow.up") {
-                    if let data = try? model.library.exportBackup() {
-                        exportDocument = LibraryBackupDocument(data: data)
-                        isExporting = true
+                Section {
+                    Toggle("Sync Library with iCloud", isOn: $settings.syncsWithICloud)
+                    if settings.syncsWithICloud {
+                        LabeledContent("Status") {
+                            Text(syncStatus)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
                     }
+                } header: {
+                    Text("iCloud")
+                } footer: {
+                    Text("Keeps your computers and groups the same on all your devices. Passwords are never part of that: they stay in your keychain, and travel between devices only through iCloud Keychain if you use it.")
                 }
-                Button("Import Library…", systemImage: "square.and.arrow.down") {
-                    isImporting = true
-                }
-                if !backups.isEmpty {
-                    Menu("Restore an Automatic Backup") {
-                        ForEach(backups) { backup in
-                            Button("\(backup.date.formatted(date: .abbreviated, time: .omitted)) — \(backup.computerCount) computers") {
-                                restore(backup)
+
+                Section {
+                    Button("Export Library…", systemImage: "square.and.arrow.up") {
+                        if let data = try? model.library.exportBackup() {
+                            exportDocument = LibraryBackupDocument(data: data)
+                            isExporting = true
+                        }
+                    }
+                    Button("Import Library…", systemImage: "square.and.arrow.down") {
+                        isImporting = true
+                    }
+                    if !backups.isEmpty {
+                        Menu("Restore an Automatic Backup") {
+                            ForEach(backups) { backup in
+                                Button("\(backup.date.formatted(date: .abbreviated, time: .omitted)) — \(backup.computerCount) computers") {
+                                    restore(backup)
+                                }
                             }
                         }
                     }
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("Backups contain your computers and their settings, never passwords. OpenScreens also keeps a daily automatic backup on this device.")
                 }
-            } header: {
-                Text("Backup")
-            } footer: {
-                Text("Backups contain your computers and their settings, never passwords. OpenScreens also keeps a daily automatic backup on this device.")
-            }
 
-            Section {
-                Button("Erase All Content and Settings…", role: .destructive) {
-                    showsEraseConfirmation = true
+                Section {
+                    Button("Erase All Content and Settings…", role: .destructive) {
+                        showsEraseConfirmation = true
+                    }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .onAppear { backups = model.library.automaticBackups() }
-        .fileExporter(
-            isPresented: $isExporting,
-            document: exportDocument,
-            contentType: .json,
-            defaultFilename: String(localized: "OpenScreens Library")
-        ) { _ in }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                try model.library.importBackup(Data(contentsOf: url), strategy: .merge)
-            } catch {
-                importError = String(localized: "That file is not an OpenScreens library backup.")
+            .formStyle(.grouped)
+            .onAppear { backups = model.library.automaticBackups() }
+            .fileExporter(
+                isPresented: $isExporting,
+                document: exportDocument,
+                contentType: .json,
+                defaultFilename: String(localized: "OpenScreens Library")
+            ) { _ in }
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
+                guard case .success(let url) = result else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    try model.library.importBackup(Data(contentsOf: url), strategy: .merge)
+                } catch {
+                    importError = String(localized: "That file is not an OpenScreens library backup.")
+                }
             }
-        }
-        .alert("Couldn't Import", isPresented: Binding(
-            get: { importError != nil },
-            set: { if !$0 { importError = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(importError ?? "")
-        }
-        .confirmationDialog(
-            "Erase everything?",
-            isPresented: $showsEraseConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Erase on All My Devices", role: .destructive) {
-                model.eraseAllContent(everywhere: true)
+            .alert("Couldn't Import", isPresented: Binding(
+                get: { importError != nil },
+                set: { if !$0 { importError = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importError ?? "")
             }
-            Button("Erase This Device Only", role: .destructive) {
-                model.eraseAllContent(everywhere: false)
+            .confirmationDialog(
+                "Erase everything?",
+                isPresented: $showsEraseConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Erase on All My Devices", role: .destructive) {
+                    model.eraseAllContent(everywhere: true)
+                }
+                Button("Erase This Device Only", role: .destructive) {
+                    model.eraseAllContent(everywhere: false)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Erasing on all your devices removes every saved computer through iCloud, along with every saved password and SSH key. Erasing this device only removes the library, trusted servers, previews and preferences here, turns iCloud sync off on this device, and leaves your keychain alone. Neither can be undone.")
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Erasing on all your devices removes every saved computer through iCloud, along with every saved password and SSH key. Erasing this device only removes the library, trusted servers, previews and preferences here, turns iCloud sync off on this device, and leaves your keychain alone. Neither can be undone.")
         }
     }
 
@@ -536,57 +547,59 @@ struct AboutPane: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                VStack(spacing: 8) {
-                    AppIconImage(size: 72)
-                    Text("OpenScreens")
-                        .font(.title2.weight(.semibold))
-                    Text(version)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Text("Free and open-source remote desktop for Mac, iPhone and iPad.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+        WithPerceptionTracking {
+            Form {
+                Section {
+                    VStack(spacing: 8) {
+                        AppIconImage(size: 72)
+                        Text("OpenScreens")
+                            .font(.title2.weight(.semibold))
+                        Text(version)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Text("Free and open-source remote desktop for Mac, iPhone and iPad.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
 
-            #if os(macOS)
-            // On iPhone and iPad these two are on the first page of
-            // Settings, which is where this pane is reached from.
-            StarSection()
-            FollowSection()
-            #endif
+                #if os(macOS)
+                // On iPhone and iPad these two are on the first page of
+                // Settings, which is where this pane is reached from.
+                StarSection()
+                FollowSection()
+                #endif
 
-            Section {
-                outsideLink("Source Code on GitHub", "chevron.left.forwardslash.chevron.right", AppLinks.repository)
-                outsideLink("Report a Problem", "ladybug", AppLinks.issues)
-                outsideLink("Release Notes", "sparkles", AppLinks.releases)
-            }
+                Section {
+                    outsideLink("Source Code on GitHub", "chevron.left.forwardslash.chevron.right", AppLinks.repository)
+                    outsideLink("Report a Problem", "ladybug", AppLinks.issues)
+                    outsideLink("Release Notes", "sparkles", AppLinks.releases)
+                }
 
-            Section {
-                acknowledgement(
-                    "rootshellVNC",
-                    "RFB protocol engine with Apple Screen Sharing support. MIT License, © Rootshell LLC, Kit Knox.")
-                acknowledgement(
-                    String(localized: "SwiftNIO and SwiftNIO SSH"),
-                    "Networking and SSH transport. Apache License 2.0, © Apple Inc. and the SwiftNIO project authors.")
-                acknowledgement(
-                    "BigInt",
-                    "Arbitrary-precision arithmetic. MIT License, © Károly Lőrentey.")
-                acknowledgement(
-                    String(localized: "Contributors"),
-                    "Code contributed before OpenScreens moved to the GPL. MIT License, © Justus Tan, anatoly505, Aland Baban, Zach Langbert, Sangrak Choi, Pilar Perez, Mohammad Abu-Garbeyyeh.")
-            } header: {
-                Text("Acknowledgements")
-            } footer: {
-                Text("OpenScreens is released under the GNU General Public License, version 3 or later. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor.")
+                Section {
+                    acknowledgement(
+                        "rootshellVNC",
+                        "RFB protocol engine with Apple Screen Sharing support. MIT License, © Rootshell LLC, Kit Knox.")
+                    acknowledgement(
+                        String(localized: "SwiftNIO and SwiftNIO SSH"),
+                        "Networking and SSH transport. Apache License 2.0, © Apple Inc. and the SwiftNIO project authors.")
+                    acknowledgement(
+                        "BigInt",
+                        "Arbitrary-precision arithmetic. MIT License, © Károly Lőrentey.")
+                    acknowledgement(
+                        String(localized: "Contributors"),
+                        "Code contributed before OpenScreens moved to the GPL. MIT License, © Justus Tan, anatoly505, Aland Baban, Zach Langbert, Sangrak Choi, Pilar Perez, Mohammad Abu-Garbeyyeh.")
+                } header: {
+                    Text("Acknowledgements")
+                } footer: {
+                    Text("OpenScreens is released under the GNU General Public License, version 3 or later. It is an independent project and is not affiliated with Apple Inc. or any other remote-desktop vendor.")
+                }
             }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
     }
 
     private func outsideLink(_ title: LocalizedStringKey, _ systemImage: String, _ destination: URL) -> some View {

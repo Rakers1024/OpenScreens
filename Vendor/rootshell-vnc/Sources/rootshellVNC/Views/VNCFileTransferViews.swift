@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import Perception
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -39,57 +40,59 @@ struct VNCDragOutTargetView: View {
             }
             .shadow(radius: 8)
             .scaleEffect(isTargeted ? 1.06 : 1)
-            .animation(.snappy(duration: 0.15), value: isTargeted)
+            .animation(.easeOut(duration: 0.15), value: isTargeted)
             .accessibilityElement(children: .combine)
     }
 }
 
 /// Uploads and downloads with progress, cancel, and Save to Files.
 struct VNCFileTransfersPanel: View {
-    @Bindable var controller: VNCFileTransferController
+    var controller: VNCFileTransferController
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(String(localized: "File Transfers", bundle: .module))
-                    .font(.headline)
-                Spacer()
-                if controller.transfers.contains(where: { !$0.isActive }) {
-                    Button(String(localized: "Clear", bundle: .module)) {
-                        controller.clearFinished()
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(String(localized: "File Transfers", bundle: .module))
+                        .font(.headline)
+                    Spacer()
+                    if controller.transfers.contains(where: { !$0.isActive }) {
+                        Button(String(localized: "Clear", bundle: .module)) {
+                            controller.clearFinished()
+                        }
+                        .font(.subheadline)
                     }
-                    .font(.subheadline)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .symbolRenderingMode(.hierarchical)
+                            .font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "Hide File Transfers", bundle: .module))
                 }
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill")
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.title3)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "Hide File Transfers", bundle: .module))
-            }
-            if controller.transfers.isEmpty {
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(controller.transfers.reversed()) { transfer in
-                            VNCFileTransferRow(transfer: transfer, controller: controller)
+                if controller.transfers.isEmpty {
+                    Text(hint)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            ForEach(controller.transfers.reversed()) { transfer in
+                                VNCFileTransferRow(transfer: transfer, controller: controller)
+                            }
                         }
                     }
+                    .frame(maxHeight: 260)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxHeight: 260)
-                .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(14)
+            .frame(width: 340)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(radius: 10)
         }
-        .padding(14)
-        .frame(width: 340)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(radius: 10)
     }
 
     private var hint: String {
@@ -116,38 +119,40 @@ private struct VNCFileTransferRow: View {
     @State private var isSaving = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(tint)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(transfer.name)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if transfer.state == .transferring || transfer.state == .preparing {
-                    if let fraction = transfer.fractionCompleted, transfer.state == .transferring {
-                        ProgressView(value: fraction)
-                    } else {
-                        ProgressView()
-                            .progressViewStyle(.linear)
+        WithPerceptionTracking {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(tint)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(transfer.name)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if transfer.state == .transferring || transfer.state == .preparing {
+                        if let fraction = transfer.fractionCompleted, transfer.state == .transferring {
+                            ProgressView(value: fraction)
+                        } else {
+                            ProgressView()
+                                .progressViewStyle(.linear)
+                        }
                     }
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(statusIsError ? Color.red : Color.secondary)
+                        .lineLimit(2)
                 }
-                Text(status)
-                    .font(.caption)
-                    .foregroundStyle(statusIsError ? Color.red : Color.secondary)
-                    .lineLimit(2)
+                Spacer(minLength: 4)
+                actions
             }
-            Spacer(minLength: 4)
-            actions
-        }
-        .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .modifier(DownloadDragModifier(urls: savableURLs))
-        .fileMover(isPresented: $isSaving, files: savableURLs) { result in
-            if case .success = result {
-                controller.downloadWasSaved(transfer.id)
+            .padding(10)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .modifier(DownloadDragModifier(urls: savableURLs))
+            .fileMover(isPresented: $isSaving, files: savableURLs) { result in
+                if case .success = result {
+                    controller.downloadWasSaved(transfer.id)
+                }
             }
         }
     }

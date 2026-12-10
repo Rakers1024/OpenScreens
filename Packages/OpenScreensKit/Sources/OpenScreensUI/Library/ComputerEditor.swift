@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -48,32 +49,34 @@ struct ComputerEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                computerSection
-                signInSection
-                ConnectionSettingsForm(settings: $draft.settings, kind: draft.kind, remoteProtocol: draft.remoteProtocol)
-                tunnelSection
-                organizeSection
+        WithPerceptionTracking {
+            NavigationStack {
+                Form {
+                    computerSection
+                    signInSection
+                    ConnectionSettingsForm(settings: $draft.settings, kind: draft.kind, remoteProtocol: draft.remoteProtocol)
+                    tunnelSection
+                    organizeSection
+                }
+                .formStyle(.grouped)
+                .navigationTitle(isNew ? "New Computer" : "Edit Computer")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(isNew ? "Add" : "Save", action: save)
+                            .disabled(!canSave)
+                    }
+                }
             }
-            .formStyle(.grouped)
-            .navigationTitle(isNew ? "New Computer" : "Edit Computer")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            #if os(macOS)
+            .frame(minWidth: 520, idealWidth: 560, minHeight: 520, idealHeight: 680)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? "Add" : "Save", action: save)
-                        .disabled(!canSave)
-                }
-            }
         }
-        #if os(macOS)
-        .frame(minWidth: 520, idealWidth: 560, minHeight: 520, idealHeight: 680)
-        #endif
     }
 
     // MARK: - Sections
@@ -96,7 +99,7 @@ struct ComputerEditor: View {
                     Label(kind.title, systemImage: kind.symbolName).tag(kind)
                 }
             }
-            .onChange(of: draft.kind) { old, new in
+            .onValueChange(of: draft.kind) { old, new in
                 // Switching between Mac and non-Mac changes what is possible,
                 // so move to that kind's sensible defaults.
                 if old.isApple != new.isApple, isNew {
@@ -118,7 +121,7 @@ struct ComputerEditor: View {
                         Text(remoteProtocol.title).tag(remoteProtocol)
                     }
                 }
-                .onChange(of: draft.remoteProtocol) { old, new in
+                .onValueChange(of: draft.remoteProtocol) { old, new in
                     // The port follows unless it was set to something else.
                     if parsedPort == old.defaultPort {
                         portText = String(new.defaultPort)

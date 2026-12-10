@@ -1,5 +1,5 @@
+import Perception
 import Foundation
-import Observation
 
 /// Keeps the library the same on all of the user's devices through the
 /// iCloud key-value store, with no server of our own.
@@ -61,7 +61,7 @@ import Observation
 ///
 /// Call ``syncNow()`` when the app returns to the foreground.
 @MainActor
-@Observable
+@Perceptible
 public final class CloudSyncEngine {
 
     public enum Status: Equatable, Sendable {
@@ -130,21 +130,21 @@ public final class CloudSyncEngine {
     /// The layout version this build reads and writes.
     static let schemaVersion = LibraryDocument.currentSchemaVersion
 
-    @ObservationIgnored private let library: LibraryStore
-    @ObservationIgnored private let store: (any KeyValueCloudStore)?
-    @ObservationIgnored private let notificationCenter: NotificationCenter
-    @ObservationIgnored private var observations: NotificationObservations?
-    @ObservationIgnored private var reader = CloudReader()
+    @PerceptionIgnored private let library: LibraryStore
+    @PerceptionIgnored private let store: (any KeyValueCloudStore)?
+    @PerceptionIgnored private let notificationCenter: NotificationCenter
+    @PerceptionIgnored private var observations: NotificationObservations?
+    @PerceptionIgnored private var reader = CloudReader()
 
     /// True while a pass is on the call stack.
-    @ObservationIgnored private var isSynchronizing = false
+    @PerceptionIgnored private var isSynchronizing = false
     /// True until the library has been merged with iCloud since sync was
     /// turned on, which has to wait while iCloud is unavailable.
-    @ObservationIgnored private var owesFullPass = false
+    @PerceptionIgnored private var owesFullPass = false
     /// The library as it was when it was last brought in step with the store.
-    @ObservationIgnored private var lastSyncedDocument: LibraryDocument?
+    @PerceptionIgnored private var lastSyncedDocument: LibraryDocument?
     /// A full pass waiting for the next turn of the main actor.
-    @ObservationIgnored private var deferredPass: Task<Void, Never>?
+    @PerceptionIgnored private var deferredPass: Task<Void, Never>?
 
     /// - Parameters:
     ///   - library: The library to keep in step.

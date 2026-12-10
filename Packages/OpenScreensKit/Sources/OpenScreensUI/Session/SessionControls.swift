@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import rootshellVNC
 import SwiftUI
@@ -11,10 +12,12 @@ struct QualityMenuItems: View {
     let session: RemoteSession
 
     var body: some View {
-        if session.computer.remoteProtocol == .rdp {
-            Text("Remote Desktop sends the picture without losing any of its detail. There is no mode to choose.")
-        } else {
-            qualityPicker
+        WithPerceptionTracking {
+            if session.computer.remoteProtocol == .rdp {
+                Text("Remote Desktop sends the picture without losing any of its detail. There is no mode to choose.")
+            } else {
+                qualityPicker
+            }
         }
     }
 
@@ -66,47 +69,67 @@ struct DisplayMenuItems: View {
     }
 
     var body: some View {
-        if session.computer.kind.isApple {
-            Picker("Displays", selection: Binding(
-                get: { session.settings.displays },
-                set: { layout in
-                    session.update {
-                        $0.displays = layout
-                        switch layout {
-                        case .twoVirtual: $0.resolution = .matchWindow
-                        case .allCombined: $0.resolution = .remote
-                        case .single: break
+        WithPerceptionTracking {
+            if session.computer.kind.isApple {
+                Picker("Displays", selection: Binding(
+                    get: { session.settings.displays },
+                    set: { layout in
+                        session.update {
+                            $0.displays = layout
+                            switch layout {
+                            case .twoVirtual: $0.resolution = .matchWindow
+                            case .allCombined: $0.resolution = .remote
+                            case .single: break
+                            }
                         }
-                    }
-                })
-            ) {
-                ForEach(DisplayLayout.allCases) { layout in
-                    if layout != .twoVirtual || isHighPerformance {
-                        Label(layout.title, systemImage: layout.symbolName).tag(layout)
-                    }
-                }
-            }
-            .pickerStyle(.inline)
-
-            let displays = choosableDisplays
-            if displays.count > 1 {
-                Picker("Show", selection: Binding(
-                    get: { shownDisplayID(among: displays) },
-                    set: { id in session.update { $0.preferredDisplayID = id } })
+                    })
                 ) {
-                    let names = RemoteDisplayNames.names(for: displays)
-                    ForEach(displays) { display in
-                        // In pixels, written as the window's title writes
-                        // them, without a thousands separator.
-                        let size = "\(Int(display.frame.width)) × \(Int(display.frame.height))"
-                        Text("\(names[display.id] ?? "") (\(size))")
-                            .tag(display.id)
+                    ForEach(DisplayLayout.allCases) { layout in
+                        if layout != .twoVirtual || isHighPerformance {
+                            Label(layout.title, systemImage: layout.symbolName).tag(layout)
+                        }
                     }
                 }
                 .pickerStyle(.inline)
-            }
 
-            if isHighPerformance, session.settings.displays != .allCombined {
+                let displays = choosableDisplays
+                if displays.count > 1 {
+                    Picker("Show", selection: Binding(
+                        get: { shownDisplayID(among: displays) },
+                        set: { id in session.update { $0.preferredDisplayID = id } })
+                    ) {
+                        let names = RemoteDisplayNames.names(for: displays)
+                        ForEach(displays) { display in
+                            // In pixels, written as the window's title writes
+                            // them, without a thousands separator.
+                            let size = "\(Int(display.frame.width)) × \(Int(display.frame.height))"
+                            Text("\(names[display.id] ?? "") (\(size))")
+                                .tag(display.id)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                }
+
+                if isHighPerformance, session.settings.displays != .allCombined {
+                    Picker("Desktop Size", selection: Binding(
+                        get: { session.settings.resolution },
+                        set: { mode in session.update { $0.resolution = mode } })
+                    ) {
+                        ForEach(ResolutionMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.inline)
+
+                    if session.settings.resolution == .matchWindow {
+                        Toggle("More Space", systemImage: "arrow.up.left.and.arrow.down.right", isOn: Binding(
+                            get: { session.settings.moreSpace },
+                            set: { on in session.update { $0.moreSpace = on } }))
+                    }
+                }
+            } else {
+                // A VNC server is asked for another size as it runs, where it
+                // lets a client choose.
                 Picker("Desktop Size", selection: Binding(
                     get: { session.settings.resolution },
                     set: { mode in session.update { $0.resolution = mode } })
@@ -123,24 +146,6 @@ struct DisplayMenuItems: View {
                         set: { on in session.update { $0.moreSpace = on } }))
                 }
             }
-        } else {
-            // A VNC server is asked for another size as it runs, where it
-            // lets a client choose.
-            Picker("Desktop Size", selection: Binding(
-                get: { session.settings.resolution },
-                set: { mode in session.update { $0.resolution = mode } })
-            ) {
-                ForEach(ResolutionMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.inline)
-
-            if session.settings.resolution == .matchWindow {
-                Toggle("More Space", systemImage: "arrow.up.left.and.arrow.down.right", isOn: Binding(
-                    get: { session.settings.moreSpace },
-                    set: { on in session.update { $0.moreSpace = on } }))
-            }
         }
     }
 }
@@ -150,22 +155,24 @@ struct ScalingMenuItems: View {
     let session: RemoteSession
 
     var body: some View {
-        Picker("Scaling", selection: Binding(
-            get: { session.settings.scaling },
-            set: { mode in session.update { $0.scaling = mode } })
-        ) {
-            ForEach(ScalingMode.allCases) { mode in
-                Label(mode.title, systemImage: mode.symbolName).tag(mode)
+        WithPerceptionTracking {
+            Picker("Scaling", selection: Binding(
+                get: { session.settings.scaling },
+                set: { mode in session.update { $0.scaling = mode } })
+            ) {
+                ForEach(ScalingMode.allCases) { mode in
+                    Label(mode.title, systemImage: mode.symbolName).tag(mode)
+                }
             }
-        }
-        .pickerStyle(.inline)
+            .pickerStyle(.inline)
 
-        Button("Reset Zoom", systemImage: "arrow.counterclockwise") {
-            withAnimation(.smooth(duration: 0.25)) {
-                session.viewport.reset()
+            Button("Reset Zoom", systemImage: "arrow.counterclockwise") {
+                withAnimation(.compatibleSmooth(duration: 0.25)) {
+                    session.viewport.reset()
+                }
             }
+            .disabled(!session.viewport.isTransformed)
         }
-        .disabled(!session.viewport.isTransformed)
     }
 }
 
@@ -174,23 +181,25 @@ struct ClipboardMenuItems: View {
     let session: RemoteSession
 
     var body: some View {
-        Button("Send Clipboard", systemImage: "arrow.up.doc") {
-            session.clipboard.sendClipboard()
-        }
-        .disabled(!session.clipboard.canSendClipboard || session.settings.observeOnly)
+        WithPerceptionTracking {
+            Button("Send Clipboard", systemImage: "arrow.up.doc") {
+                session.clipboard.sendClipboard()
+            }
+            .disabled(!session.clipboard.canSendClipboard || session.settings.observeOnly)
 
-        Button("Get Clipboard", systemImage: "arrow.down.doc") {
-            session.clipboard.getClipboard()
-        }
-        .disabled(!session.clipboard.canGetClipboard)
+            Button("Get Clipboard", systemImage: "arrow.down.doc") {
+                session.clipboard.getClipboard()
+            }
+            .disabled(!session.clipboard.canGetClipboard)
 
-        Divider()
+            Divider()
 
-        Toggle(isOn: Binding(
-            get: { session.settings.sharedClipboard },
-            set: { enabled in session.update { $0.sharedClipboard = enabled } })
-        ) {
-            Label("Share Clipboard Automatically", systemImage: "arrow.triangle.2.circlepath")
+            Toggle(isOn: Binding(
+                get: { session.settings.sharedClipboard },
+                set: { enabled in session.update { $0.sharedClipboard = enabled } })
+            ) {
+                Label("Share Clipboard Automatically", systemImage: "arrow.triangle.2.circlepath")
+            }
         }
     }
 }
@@ -201,17 +210,19 @@ struct ShortcutMenuItems: View {
     let session: RemoteSession
 
     var body: some View {
-        let kind = session.computer.kind
-        if !model.settings.customShortcuts.isEmpty {
-            Section("My Shortcuts") {
-                ForEach(model.settings.customShortcuts) { shortcut in
-                    button(for: shortcut, kind: kind)
+        WithPerceptionTracking {
+            let kind = session.computer.kind
+            if !model.settings.customShortcuts.isEmpty {
+                Section("My Shortcuts") {
+                    ForEach(model.settings.customShortcuts) { shortcut in
+                        button(for: shortcut, kind: kind)
+                    }
                 }
             }
-        }
-        Section(kind.isApple ? "Mac" : kind.title) {
-            ForEach(RemoteShortcut.builtIn(for: kind)) { shortcut in
-                button(for: shortcut, kind: kind)
+            Section(kind.isApple ? "Mac" : kind.title) {
+                ForEach(RemoteShortcut.builtIn(for: kind)) { shortcut in
+                    button(for: shortcut, kind: kind)
+                }
             }
         }
     }
@@ -240,39 +251,41 @@ struct RemoteActionMenuItems: View {
     #endif
 
     var body: some View {
-        if session.computer.kind.isApple {
-            #if os(iOS)
-            Button("Show Remote Dock", systemImage: "dock.rectangle") {
-                session.send(Self.focusDock)
-            }
-            .disabled(!session.canSendInput)
-            #endif
+        WithPerceptionTracking {
+            if session.computer.kind.isApple {
+                #if os(iOS)
+                Button("Show Remote Dock", systemImage: "dock.rectangle") {
+                    session.send(Self.focusDock)
+                }
+                .disabled(!session.canSendInput)
+                #endif
 
-            Button(
-                session.isCurtained ? "Turn Off Curtain Mode" : "Turn On Curtain Mode…",
-                systemImage: session.isCurtained ? "eye" : "eye.slash",
-                action: onCurtain)
-                .disabled(!session.supportsCurtain)
+                Button(
+                    session.isCurtained ? "Turn Off Curtain Mode" : "Turn On Curtain Mode…",
+                    systemImage: session.isCurtained ? "eye" : "eye.slash",
+                    action: onCurtain)
+                    .disabled(!session.supportsCurtain)
 
-            Button("Type Password", systemImage: "key") {
-                session.typePassword()
+                Button("Type Password", systemImage: "key") {
+                    session.typePassword()
+                }
+                .disabled(!session.canTypePassword)
+
+                Toggle(isOn: Binding(
+                    get: { session.settings.remoteAudio },
+                    set: { enabled in session.update { $0.remoteAudio = enabled } })
+                ) {
+                    Label("Play Remote Sound", systemImage: "speaker.wave.2")
+                }
+                .disabled(session.settings.quality != .highPerformance)
             }
-            .disabled(!session.canTypePassword)
 
             Toggle(isOn: Binding(
-                get: { session.settings.remoteAudio },
-                set: { enabled in session.update { $0.remoteAudio = enabled } })
+                get: { session.settings.observeOnly },
+                set: { enabled in session.update { $0.observeOnly = enabled } })
             ) {
-                Label("Play Remote Sound", systemImage: "speaker.wave.2")
+                Label("Observe Only", systemImage: "eye")
             }
-            .disabled(session.settings.quality != .highPerformance)
-        }
-
-        Toggle(isOn: Binding(
-            get: { session.settings.observeOnly },
-            set: { enabled in session.update { $0.observeOnly = enabled } })
-        ) {
-            Label("Observe Only", systemImage: "eye")
         }
     }
 }
@@ -319,21 +332,23 @@ struct ConnectionBadge: View {
     let session: RemoteSession
 
     var body: some View {
-        let quality = session.activeQuality
-        let isRemoteDesktop = session.computer.remoteProtocol == .rdp
-        HStack(spacing: 5) {
-            Image(systemName: session.modeSymbolName)
-                .foregroundStyle(isRemoteDesktop ? .blue : quality.color)
-            Text(session.modeTitle)
-            if session.engine.negotiatedContentEncryption.map({ $0 != .none }) ?? false
-                || session.computer.ssh.isEnabled {
-                Image(systemName: "lock.fill")
-                    .foregroundStyle(.green)
-                    .accessibilityLabel("Encrypted")
+        WithPerceptionTracking {
+            let quality = session.activeQuality
+            let isRemoteDesktop = session.computer.remoteProtocol == .rdp
+            HStack(spacing: 5) {
+                Image(systemName: session.modeSymbolName)
+                    .foregroundStyle(isRemoteDesktop ? .blue : quality.color)
+                Text(session.modeTitle)
+                if session.engine.negotiatedContentEncryption.map({ $0 != .none }) ?? false
+                    || session.computer.ssh.isEnabled {
+                    Image(systemName: "lock.fill")
+                        .foregroundStyle(.green)
+                        .accessibilityLabel("Encrypted")
+                }
             }
+            .font(.callout.weight(.medium))
+            .accessibilityElement(children: .combine)
         }
-        .font(.callout.weight(.medium))
-        .accessibilityElement(children: .combine)
     }
 }
 

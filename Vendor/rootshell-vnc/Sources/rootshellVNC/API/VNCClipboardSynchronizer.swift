@@ -1,3 +1,4 @@
+import Perception
 import Foundation
 import RFBProtocol
 import SwiftUI
@@ -193,7 +194,7 @@ private final class VNCSystemClipboard: VNCClipboardProviding {
 /// establishes a baseline without immediately replacing either clipboard; the
 /// next local or remote change chooses the initial shared value.
 @MainActor
-@Observable
+@Perceptible
 public final class VNCClipboardSynchronizer {
     /// Whether subsequent clipboard changes automatically flow both ways.
     public var sharedClipboardEnabled = false {
@@ -222,7 +223,7 @@ public final class VNCClipboardSynchronizer {
     /// queued for the remote. Transfers without plain text, such as a lone
     /// image, are not reported. Hosts can use this for clipboard history
     /// without observing contents merely cached while sharing was inactive.
-    @ObservationIgnored
+    @PerceptionIgnored
     public var onTransfer: ((VNCClipboardTransferDirection, String) -> Void)?
 
     public var hasRemoteClipboard: Bool { latestRemoteContent != nil }
@@ -242,86 +243,86 @@ public final class VNCClipboardSynchronizer {
         clipboardChangeObserver != nil
     }
 
-    @ObservationIgnored
+    @PerceptionIgnored
     private let clipboard: any VNCClipboardProviding
-    @ObservationIgnored
+    @PerceptionIgnored
     private let canSend: () -> Bool
-    @ObservationIgnored
+    @PerceptionIgnored
     private let send: (VNCClipboardContent) -> Void
-    @ObservationIgnored
+    @PerceptionIgnored
     private let contentSupport: () -> VNCClipboardContentSupport
-    @ObservationIgnored
+    @PerceptionIgnored
     private let canRequestRemoteClipboard: () -> Bool
-    @ObservationIgnored
+    @PerceptionIgnored
     private let requestRemoteClipboard: () -> Void
-    @ObservationIgnored
+    @PerceptionIgnored
     private let canControlRemoteSharedClipboard: () -> Bool
-    @ObservationIgnored
+    @PerceptionIgnored
     private let setRemoteSharedClipboard: (Bool) -> Void
-    @ObservationIgnored
+    @PerceptionIgnored
     private let notificationCenter: NotificationCenter
-    @ObservationIgnored
+    @PerceptionIgnored
     private let automaticallyMonitors: Bool
-    @ObservationIgnored
+    @PerceptionIgnored
     private let clipboardChangeNotification: Notification.Name?
-    @ObservationIgnored
+    @PerceptionIgnored
     private let clipboardChangeObject: Any?
 
-    @ObservationIgnored
+    @PerceptionIgnored
     private weak var session: VNCSession?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var sessionObserverID: UUID?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var connectionStateObserverID: UUID?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var capabilityObserverID: UUID?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var lifecycleObservers: [NSObjectProtocol] = []
-    @ObservationIgnored
+    @PerceptionIgnored
     private var clipboardChangeObserver: NSObjectProtocol?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var monitoringTask: Task<Void, Never>?
 
     private var latestRemoteContent: VNCClipboardContent?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var pendingManualGet = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var applyGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var normalizationTask: Task<Void, Never>?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var pendingApplyIsAutomatic = false
     /// The last automatic flush and the support it was read under. Support
     /// that grows later (ExtendedClipboard caps) resends it.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var automaticFlush: (changeCount: Int, support: VNCClipboardContentSupport)?
-    @ObservationIgnored
+    @PerceptionIgnored
     private var observedLocalChangeCount: Int
-    @ObservationIgnored
+    @PerceptionIgnored
     private var backgroundLocalChangeCount: Int
-    @ObservationIgnored
+    @PerceptionIgnored
     private var backgroundRemoteGeneration: UInt64 = 0
-    @ObservationIgnored
+    @PerceptionIgnored
     private var isApplyingRemoteContent = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var hostIsFocused = true
-    @ObservationIgnored
+    @PerceptionIgnored
     private var hostWindowIsActive = true
-    @ObservationIgnored
+    @PerceptionIgnored
     private var applicationIsActive = true
-    @ObservationIgnored
+    @PerceptionIgnored
     private var needsForegroundReconciliation = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var hasSyncedAnyClipboard = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var remoteCopyRequested = false
     /// The person turned down a read of the device's clipboard, so it is
     /// not read again by itself on this connection.
-    @ObservationIgnored
+    @PerceptionIgnored
     private var automaticReadsRefused = false
-    @ObservationIgnored
+    @PerceptionIgnored
     private var invalidated = false
 
     /// Create clipboard synchronization for a VNC session using the platform's

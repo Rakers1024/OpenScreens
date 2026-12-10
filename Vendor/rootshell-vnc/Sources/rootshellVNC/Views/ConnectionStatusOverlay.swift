@@ -1,38 +1,41 @@
+import Perception
 import SwiftUI
 
 /// Floating glass status card shown while a connection is being established
 /// or re-established. Reads the session's connection state and live phase
 /// text, and always offers a way out of a stuck attempt.
 public struct ConnectionStatusOverlay: View {
-    @Bindable var session: VNCSession
+    var session: VNCSession
 
     public init(session: VNCSession) {
         self.session = session
     }
 
     public var body: some View {
-        switch session.connectionState {
-        case .connecting:
-            ConnectionStatusCard(
-                title: connectingTitle,
-                detail: session.connectionPhaseDescription,
-                actionLabel: String(localized: "Cancel", bundle: .module),
-                actionRole: .cancel
-            ) { session.disconnect() }
+        WithPerceptionTracking {
+            switch session.connectionState {
+            case .connecting:
+                ConnectionStatusCard(
+                    title: connectingTitle,
+                    detail: session.connectionPhaseDescription,
+                    actionLabel: String(localized: "Cancel", bundle: .module),
+                    actionRole: .cancel
+                ) { session.disconnect() }
 
-        case .reconnecting(let attempt, let delay):
-            ConnectionStatusCard(
-                title: String(localized: "Connection interrupted", bundle: .module),
-                detail: delay > 0
-                    ? String(localized: "Retry \(attempt) starts in about \(Int(ceil(delay))) seconds.", bundle: .module)
-                    : (session.connectionPhaseDescription
-                        ?? String(localized: "Reconnecting now…", bundle: .module)),
-                actionLabel: String(localized: "Stop Reconnecting", bundle: .module),
-                actionRole: .destructive
-            ) { session.disconnect() }
+            case .reconnecting(let attempt, let delay):
+                ConnectionStatusCard(
+                    title: String(localized: "Connection interrupted", bundle: .module),
+                    detail: delay > 0
+                        ? String(localized: "Retry \(attempt) starts in about \(Int(ceil(delay))) seconds.", bundle: .module)
+                        : (session.connectionPhaseDescription
+                            ?? String(localized: "Reconnecting now…", bundle: .module)),
+                    actionLabel: String(localized: "Stop Reconnecting", bundle: .module),
+                    actionRole: .destructive
+                ) { session.disconnect() }
 
-        default:
-            EmptyView()
+            default:
+                EmptyView()
+            }
         }
     }
 

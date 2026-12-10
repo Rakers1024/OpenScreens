@@ -1,4 +1,5 @@
 #if os(macOS)
+import Perception
 import AppKit
 import OpenScreensCore
 import SwiftUI
@@ -77,7 +78,7 @@ struct SessionToolbar: ToolbarContent {
                     .disabled(!session.canDropFiles)
                 }
                 Divider()
-                @Bindable var settings = model.settings
+                @CompatibleBindable var settings = model.settings
                 Toggle(isOn: $settings.showsStatisticsOverlay) {
                     Label("Show Statistics", systemImage: "chart.bar")
                 }
@@ -118,31 +119,33 @@ struct SessionSettingsSheet: View {
     @State private var draft = ConnectionSettings()
 
     var body: some View {
-        NavigationStack {
-            Form {
-                ConnectionSettingsForm(
-                    settings: $draft, kind: session.computer.kind, remoteProtocol: session.computer.remoteProtocol)
-            }
-            .formStyle(.grouped)
-            .navigationTitle(session.computer.displayName)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+        WithPerceptionTracking {
+            NavigationStack {
+                Form {
+                    ConnectionSettingsForm(
+                        settings: $draft, kind: session.computer.kind, remoteProtocol: session.computer.remoteProtocol)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        session.apply(draft)
-                        dismiss()
+                .formStyle(.grouped)
+                .navigationTitle(session.computer.displayName)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
                     }
-                    .disabled(draft == session.computer.settings)
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Apply") {
+                            session.apply(draft)
+                            dismiss()
+                        }
+                        .disabled(draft == session.computer.settings)
+                    }
                 }
             }
+            .frame(minWidth: 500, idealWidth: 540, minHeight: 480, idealHeight: 620)
+            // The computer's own settings, as on iPhone and iPad: applying the
+            // ones in force would save what a way of holding a phone had laid
+            // over them as an edit.
+            .onAppear { draft = session.computer.settings }
         }
-        .frame(minWidth: 500, idealWidth: 540, minHeight: 480, idealHeight: 620)
-        // The computer's own settings, as on iPhone and iPad: applying the
-        // ones in force would save what a way of holding a phone had laid
-        // over them as an edit.
-        .onAppear { draft = session.computer.settings }
     }
 }
 

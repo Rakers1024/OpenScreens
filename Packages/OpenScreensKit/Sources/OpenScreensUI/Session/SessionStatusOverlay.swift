@@ -1,3 +1,4 @@
+import Perception
 import OpenScreensCore
 import SwiftUI
 
@@ -9,75 +10,77 @@ struct SessionStatusOverlay: View {
     let onClose: () -> Void
 
     var body: some View {
-        Group {
-            switch session.phase {
-            case .idle, .connecting:
-                ProgressCard(
-                    computer: session.computer,
-                    title: String(localized: "Connecting to \(session.computer.displayName)"),
-                    detail: session.progressDescription,
-                    onCancel: onClose)
-            case .reconnecting(let attempt):
-                ProgressCard(
-                    computer: session.computer,
-                    title: String(localized: "Reconnecting…"),
-                    detail: attempt > 1
-                        ? String(localized: "Attempt \(attempt)")
-                        : String(localized: "The connection was interrupted."),
-                    onCancel: onClose)
-            case .awaitingCredentials(let prompt):
-                CredentialCard(session: session, prompt: prompt, onCancel: onClose)
-                    // A second prompt is a different form, not the same one
-                    // with its fields kept.
-                    .id(prompt.purpose)
-            case .awaitingHostKey(let prompt):
-                HostKeyCard(computer: session.computer, prompt: prompt) {
-                    session.answerHostKey(trust: true)
-                } onCancel: {
-                    onClose()
-                }
-            case .awaitingSessionChoice(let prompt):
-                SessionChoiceCard(computer: session.computer, prompt: prompt) {
-                    session.answerSessionChoice(.ownSession)
-                } onShare: {
-                    session.answerSessionChoice(.console)
-                } onCancel: {
-                    onClose()
-                }
-            case .failed(let message):
-                if session.isWaking {
+        WithPerceptionTracking {
+            Group {
+                switch session.phase {
+                case .idle, .connecting:
                     ProgressCard(
                         computer: session.computer,
-                        title: String(localized: "Waking \(session.computer.displayName)"),
-                        detail: String(localized: "Giving it a moment to wake up…"),
+                        title: String(localized: "Connecting to \(session.computer.displayName)"),
+                        detail: session.progressDescription,
                         onCancel: onClose)
-                } else {
-                    FailureCard(
+                case .reconnecting(let attempt):
+                    ProgressCard(
                         computer: session.computer,
-                        title: session.wasEndedRemotely
-                            ? String(localized: "Session Ended")
-                            : String(localized: "Couldn't Connect"),
-                        message: message,
-                        onWake: session.canWake ? { session.wakeAndRetry() } : nil,
-                        onRetry: { session.retry() },
-                        onClose: onClose)
-                }
-            case .connected:
-                if session.offersLoginWindowPassword {
-                    LoginWindowCard(computer: session.computer) {
-                        session.logInAtLoginWindow()
-                    } onDecline: {
-                        session.declineLoginWindowPassword()
+                        title: String(localized: "Reconnecting…"),
+                        detail: attempt > 1
+                            ? String(localized: "Attempt \(attempt)")
+                            : String(localized: "The connection was interrupted."),
+                        onCancel: onClose)
+                case .awaitingCredentials(let prompt):
+                    CredentialCard(session: session, prompt: prompt, onCancel: onClose)
+                        // A second prompt is a different form, not the same one
+                        // with its fields kept.
+                        .id(prompt.purpose)
+                case .awaitingHostKey(let prompt):
+                    HostKeyCard(computer: session.computer, prompt: prompt) {
+                        session.answerHostKey(trust: true)
+                    } onCancel: {
+                        onClose()
                     }
+                case .awaitingSessionChoice(let prompt):
+                    SessionChoiceCard(computer: session.computer, prompt: prompt) {
+                        session.answerSessionChoice(.ownSession)
+                    } onShare: {
+                        session.answerSessionChoice(.console)
+                    } onCancel: {
+                        onClose()
+                    }
+                case .failed(let message):
+                    if session.isWaking {
+                        ProgressCard(
+                            computer: session.computer,
+                            title: String(localized: "Waking \(session.computer.displayName)"),
+                            detail: String(localized: "Giving it a moment to wake up…"),
+                            onCancel: onClose)
+                    } else {
+                        FailureCard(
+                            computer: session.computer,
+                            title: session.wasEndedRemotely
+                                ? String(localized: "Session Ended")
+                                : String(localized: "Couldn't Connect"),
+                            message: message,
+                            onWake: session.canWake ? { session.wakeAndRetry() } : nil,
+                            onRetry: { session.retry() },
+                            onClose: onClose)
+                    }
+                case .connected:
+                    if session.offersLoginWindowPassword {
+                        LoginWindowCard(computer: session.computer) {
+                            session.logInAtLoginWindow()
+                        } onDecline: {
+                            session.declineLoginWindowPassword()
+                        }
+                    }
+                case .ended:
+                    EmptyView()
                 }
-            case .ended:
-                EmptyView()
             }
+            .frame(maxWidth: 380)
+            .padding(24)
+            .transition(.scale(scale: 0.96).combined(with: .opacity))
+            .animation(.compatibleSmooth(duration: 0.28), value: session.offersLoginWindowPassword)
         }
-        .frame(maxWidth: 380)
-        .padding(24)
-        .transition(.scale(scale: 0.96).combined(with: .opacity))
-        .animation(.smooth(duration: 0.28), value: session.offersLoginWindowPassword)
     }
 }
 
@@ -145,52 +148,54 @@ private struct FailureCard: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
-            CardHeader(
-                computer: computer,
-                title: title,
-                symbolName: "exclamationmark.triangle",
-                tint: .orange)
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            if model.nearby.state == .denied {
-                // Looking for computers has found that the system keeps the
-                // app off the local network, which would explain this too:
-                // a computer on it never answers.
-                VStack(spacing: 6) {
-                    Text("OpenScreens is not allowed to use your local network, so it cannot reach computers on it.")
+        WithPerceptionTracking {
+            VStack(spacing: 18) {
+                CardHeader(
+                    computer: computer,
+                    title: title,
+                    symbolName: "exclamationmark.triangle",
+                    tint: .orange)
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                if model.nearby.state == .denied {
+                    // Looking for computers has found that the system keeps the
+                    // app off the local network, which would explain this too:
+                    // a computer on it never answers.
+                    VStack(spacing: 6) {
+                        Text("OpenScreens is not allowed to use your local network, so it cannot reach computers on it.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Open Local Network Settings") {
+                            SystemSettings.openLocalNetworkPrivacy()
+                        }
+                        .buttonStyle(.borderless)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Open Local Network Settings") {
-                        SystemSettings.openLocalNetworkPrivacy()
                     }
-                    .buttonStyle(.borderless)
-                    .font(.footnote)
                 }
-            }
-            HStack(spacing: 12) {
-                Button("Close", role: .cancel, action: onClose)
-                    .buttonStyle(.bordered)
-                    .keyboardShortcut(.cancelAction)
-                if let onWake {
-                    Button("Wake", systemImage: "power", action: onWake)
+                HStack(spacing: 12) {
+                    Button("Close", role: .cancel, action: onClose)
                         .buttonStyle(.bordered)
-                        .help("Send a Wake-on-LAN signal, then try again")
+                        .keyboardShortcut(.cancelAction)
+                    if let onWake {
+                        Button("Wake", systemImage: "power", action: onWake)
+                            .buttonStyle(.bordered)
+                            .help("Send a Wake-on-LAN signal, then try again")
+                    }
+                    Button("Try Again", action: onRetry)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
                 }
-                Button("Try Again", action: onRetry)
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
             }
+            .padding(26)
+            .frame(maxWidth: .infinity)
+            .glassPanel()
         }
-        .padding(26)
-        .frame(maxWidth: .infinity)
-        .glassPanel()
     }
 }
 
@@ -461,75 +466,77 @@ private struct CredentialCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 18) {
-            CardHeader(
-                computer: session.computer,
-                title: title,
-                symbolName: isForTunnel ? "lock.rectangle.stack" : "lock.shield")
+        WithPerceptionTracking {
+            VStack(spacing: 18) {
+                CardHeader(
+                    computer: session.computer,
+                    title: title,
+                    symbolName: isForTunnel ? "lock.rectangle.stack" : "lock.shield")
 
-            if isForTunnel, prompt.message == nil {
-                Text("The connection goes through SSH, which has its own sign-in.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                if isForTunnel, prompt.message == nil {
+                    Text("The connection goes through SSH, which has its own sign-in.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-            if let message = prompt.message {
-                Label(message, systemImage: "exclamationmark.circle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                if let message = prompt.message {
+                    Label(message, systemImage: "exclamationmark.circle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-            VStack(spacing: 10) {
-                if prompt.asksForUsername {
-                    TextField("User Name", text: $username)
-                        .textContentType(.username)
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.asciiCapable)
-                        #endif
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .username)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
+                VStack(spacing: 10) {
+                    if prompt.asksForUsername {
+                        TextField("User Name", text: $username)
+                            .textContentType(.username)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.asciiCapable)
+                            #endif
+                            .autocorrectionDisabled()
+                            .focused($focus, equals: .username)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .password }
+                            .credentialField()
+                    }
+                    SecureField("Password", text: $password)
+                        .textContentType(.password)
+                        .focused($focus, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
                         .credentialField()
                 }
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focus, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit(submit)
-                    .credentialField()
-            }
 
-            if session.isSaved {
-                Toggle("Remember this password", isOn: $remember)
-                    .font(.callout)
-                    #if os(macOS)
-                    .toggleStyle(.checkbox)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    #endif
-            }
+                if session.isSaved {
+                    Toggle("Remember this password", isOn: $remember)
+                        .font(.callout)
+                        #if os(macOS)
+                        .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        #endif
+                }
 
-            HStack(spacing: 12) {
-                Button("Cancel", role: .cancel, action: onCancel)
-                    .buttonStyle(.bordered)
-                    .keyboardShortcut(.cancelAction)
-                Button("Connect", action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canSubmit)
+                HStack(spacing: 12) {
+                    Button("Cancel", role: .cancel, action: onCancel)
+                        .buttonStyle(.bordered)
+                        .keyboardShortcut(.cancelAction)
+                    Button("Connect", action: submit)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canSubmit)
+                }
             }
-        }
-        .padding(26)
-        .frame(maxWidth: .infinity)
-        .glassPanel()
-        .onAppear {
-            username = prompt.username
-            focus = prompt.asksForUsername && prompt.username.isEmpty ? .username : .password
+            .padding(26)
+            .frame(maxWidth: .infinity)
+            .glassPanel()
+            .onAppear {
+                username = prompt.username
+                focus = prompt.asksForUsername && prompt.username.isEmpty ? .username : .password
+            }
         }
     }
 
