@@ -3,7 +3,7 @@ import Network
 import NIOCore
 import NIOSSH
 import NIOTransportServices
-import Synchronization
+import os
 
 /// The part of a connection attempt that must be reachable from outside the
 /// event loop.
@@ -12,14 +12,14 @@ import Synchronization
 /// and the reason the attempt failed, which is more telling than the error
 /// NIO reports for a channel that was closed underneath it.
 final class SSHConnectionAttempt: Sendable {
-    private struct State {
+    private struct State: Sendable {
         var channel: (any Channel)?
         var isCancelled = false
         var failure: SSHError?
         var transientError: String?
     }
 
-    private let state = Mutex(State())
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     /// Takes charge of the channel as soon as it exists, before it connects.
     func adopt(_ channel: any Channel) throws {

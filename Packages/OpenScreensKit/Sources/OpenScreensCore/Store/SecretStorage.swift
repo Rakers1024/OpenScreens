@@ -1,6 +1,6 @@
 import Foundation
 import Security
-import Synchronization
+import os
 
 /// A place to keep small secrets, addressed by account name.
 public protocol SecretStorage: Sendable {
@@ -260,7 +260,7 @@ public struct KeychainStorage: SecretStorage {
 
 /// Secrets held in memory. Used by tests and SwiftUI previews.
 public final class InMemorySecretStorage: SecretStorage {
-    private let values = Mutex<[String: Data]>([:])
+    private let values = OSAllocatedUnfairLock<[String: Data]>(initialState: [:])
 
     public init() {}
 

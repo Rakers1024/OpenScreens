@@ -1,7 +1,7 @@
 import Foundation
 import NIOCore
 import NIOSSH
-import Synchronization
+import os
 
 /// Why a channel stream stopped.
 enum SSHChannelStreamError: Error, Equatable, Sendable {
@@ -103,7 +103,7 @@ struct SSHInboundBuffer: Sendable {
 /// Remembers why an SSH connection ended, so the channels multiplexed over
 /// it can say more than "the transport went away".
 final class SSHConnectionLog: Sendable {
-    private let failure = Mutex<String?>(nil)
+    private let failure = OSAllocatedUnfairLock<String?>(initialState: nil)
 
     /// The first transport or protocol error seen on the connection.
     var lastFailure: String? {
@@ -151,7 +151,7 @@ final class SSHChannelStream: Sendable {
     let channel: any Channel
     private let gate: NIOLoopBound<SSHKeyExchangeGate>
     private let connectionLog: SSHConnectionLog
-    private let state = Mutex(State())
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     private struct Waiter: Sendable {
         /// The reader goes back to sleep unless this many bytes are buffered.
@@ -668,7 +668,7 @@ extension EventLoopFuture where Value: Sendable {
 
 /// Lets exactly one of several racing parties go ahead.
 final class FirstClaim: Sendable {
-    private let isClaimed = Mutex(false)
+    private let isClaimed = OSAllocatedUnfairLock(initialState: false)
 
     /// `true` for the first caller, `false` for every one after it.
     func claim() -> Bool {

@@ -3,7 +3,7 @@ import AVFoundation
 import AVKit
 import OpenScreensCore
 import SwiftUI
-import Synchronization
+import os
 import UIKit
 import rootshellVNC
 
@@ -74,14 +74,14 @@ final class PictureInPicture: NSObject {
     /// When the session came on screen, on the host's clock: where the
     /// window's time range starts. The system asks for that range on
     /// threads of its own.
-    nonisolated private let liveSince = Mutex(CMTime.invalid)
+    nonisolated private let liveSince = OSAllocatedUnfairLock(initialState: CMTime.invalid)
     /// Whether the window is shown as paused, which the system asks on
     /// threads of its own. It is playing while it is up, and while it may
     /// come up by itself; otherwise it is paused, and so not brought up by
     /// the system when the app is left. In the iPad Simulator the system
     /// brought up a window shown as playing whether it had been asked to
     /// or not.
-    nonisolated private let isPaused = Mutex(true)
+    nonisolated private let isPaused = OSAllocatedUnfairLock(initialState: true)
 
     /// A picture a second, for the window to open on.
     private static let standbyInterval: TimeInterval = 1
@@ -144,7 +144,8 @@ final class PictureInPicture: NSObject {
     func prepare() {
         guard controller != nil, !isPrepared else { return }
         isPrepared = true
-        liveSince.withLock { $0 = Self.now }
+        let now = Self.now
+        liveSince.withLock { $0 = now }
         controller?.invalidatePlaybackState()
         followFrames()
     }
