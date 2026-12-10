@@ -9,12 +9,11 @@ import os
 /// One engine lives for one run of browsing: it is started once, reports
 /// through ``events`` and is thrown away after ``shutdown()`` or a failure.
 ///
-/// The engine is an actor that runs on its own serial dispatch queue.
-/// Network.framework and DNS-SD are told to call back on that same queue, so
-/// a callback is already running "inside" the actor and reaches its state
-/// synchronously through `assumeIsolated` — no hop, no reordering, and the
-/// compiler still checks that nothing else touches the state.
-actor NearbyEngine {
+/// The engine's mutable state belongs to one serial dispatch queue.
+/// Public methods enqueue work, and Network.framework and DNS-SD deliver
+/// callbacks on that same queue to preserve their order. The Swift runtime
+/// on iOS 17 cannot recognize these callbacks as a custom actor executor.
+final class NearbyEngine: @unchecked Sendable {
 
     enum Status: Equatable, Sendable {
         /// Browsing is under way.
@@ -32,7 +31,7 @@ actor NearbyEngine {
     }
 
     /// Everything the engine has to say, in order. Ends when the engine stops.
-    nonisolated let events: AsyncStream<Event>
+    let events: AsyncStream<Event>
 
     /// How long changes are gathered before they are published. Bonjour
     /// answers arrive in bursts — a browse result, then its resolve, then its
@@ -42,8 +41,8 @@ actor NearbyEngine {
 
     private static let log = Logger(subsystem: "com.burakgon.openscreens", category: "Nearby")
 
-    private nonisolated let queue: DispatchSerialQueue
-    private nonisolated let continuation: AsyncStream<Event>.Continuation
+    private let queue: DispatchQueue
+    private let continuation: AsyncStream<Event>.Continuation
 
     private var isRunning = false
     private var hasStarted = false
@@ -58,12 +57,8 @@ actor NearbyEngine {
     private var publishIsScheduled = false
     private var told = NearbyReports()
 
-    nonisolated var unownedExecutor: UnownedSerialExecutor {
-        queue.asUnownedSerialExecutor()
-    }
-
     init() {
-        queue = DispatchSerialQueue(label: "com.burakgon.openscreens.nearby", qos: .utility)
+        queue = DispatchQueue(label: "com.burakgon.openscreens.nearby", qos: .utility)
         (events, continuation) = AsyncStream.makeStream(of: Event.self)
     }
 
@@ -71,8 +66,8 @@ actor NearbyEngine {
 
     /// Starts browsing. Returns immediately; the work happens on the engine's
     /// queue.
-    nonisolated func start() {
-        queue.async { self.assumeIsolated { $0.begin() } }
+    func start() {
+        queue.async { self.begin() }
 
         // ProcessInfo's host name can take seconds to produce when DNS is
         // slow, so it is fetched on the side and added when it arrives. The
@@ -80,17 +75,18 @@ actor NearbyEngine {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let name = ProcessInfo.processInfo.hostName
             guard let self else { return }
-            self.queue.async { self.assumeIsolated { $0.addLocalHostName(name) } }
+            self.queue.async { self.addLocalHostName(name) }
         }
     }
 
     /// Stops browsing and releases every system resource. Returns
     /// immediately; ``events`` ends once the engine has wound down.
-    nonisolated func shutdown() {
-        queue.async { self.assumeIsolated { $0.end() } }
+    func shutdown() {
+        queue.async { self.end() }
     }
 
     private func begin() {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard !hasStarted else { return }
         hasStarted = true
         isRunning = true
@@ -108,6 +104,7 @@ actor NearbyEngine {
     }
 
     private func end() {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning else {
             continuation.finish()
             return
@@ -118,6 +115,7 @@ actor NearbyEngine {
 
     /// Reports why browsing cannot go on, then winds the engine down.
     private func fail(_ status: Status) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning else { return }
         tearDown()
         report(status)
@@ -141,6 +139,7 @@ actor NearbyEngine {
     }
 
     private func addLocalHostName(_ name: String) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning else { return }
         let before = local
         local.addHostName(name)
@@ -163,16 +162,17 @@ actor NearbyEngine {
 
         let browser = NWBrowser(for: descriptor, using: parameters)
         browser.stateUpdateHandler = { [weak self] state in
-            self?.assumeIsolated { $0.browser(for: service, changedTo: state) }
+            self?.browser(for: service, changedTo: state)
         }
         browser.browseResultsChangedHandler = { [weak self] results, _ in
-            self?.assumeIsolated { $0.browser(for: service, found: results) }
+            self?.browser(for: service, found: results)
         }
         browsers[service] = browser
         browser.start(queue: queue)
     }
 
     private func browser(for service: BonjourServiceType, changedTo state: NWBrowser.State) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning else { return }
         switch state {
         case .ready:
@@ -211,6 +211,7 @@ actor NearbyEngine {
     }
 
     private func browser(for service: BonjourServiceType, found results: Set<NWBrowser.Result>) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning else { return }
         switch service {
         case .screenSharing:
@@ -281,7 +282,7 @@ actor NearbyEngine {
             resolves[id] = try connection.resolve(
                 name: service.name, type: service.type, domain: service.domain
             ) { [weak self] event in
-                self?.assumeIsolated { $0.resolve(of: id, reported: event) }
+                self?.resolve(of: id, reported: event)
             }
 
             if let fullName = DNSServiceConnection.fullName(
@@ -290,7 +291,7 @@ actor NearbyEngine {
                 domain: service.domain) {
                 deviceInfoLookups[id] = try connection.queryTXT(fullName: fullName) {
                     [weak self] event in
-                    self?.assumeIsolated { $0.deviceInfoLookup(of: id, reported: event) }
+                    self?.deviceInfoLookup(of: id, reported: event)
                 }
             }
         } catch {
@@ -308,6 +309,7 @@ actor NearbyEngine {
     }
 
     private func resolve(of id: String, reported event: DNSServiceConnection.Event) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning, records.screenSharing[id] != nil else { return }
         switch event {
         case .resolved(let host, let port):
@@ -333,6 +335,7 @@ actor NearbyEngine {
     }
 
     private func deviceInfoLookup(of id: String, reported event: DNSServiceConnection.Event) {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard isRunning, records.screenSharing[id] != nil else { return }
         switch event {
         case .record(let data, let isAdded):
@@ -369,7 +372,7 @@ actor NearbyEngine {
         // the rest is left for the next turn, clear of whichever handler
         // brought the news.
         queue.async { [weak self] in
-            self?.assumeIsolated { $0.fail(.failed(Status.message(forDNSServiceError: code))) }
+            self?.fail(.failed(Status.message(forDNSServiceError: code)))
         }
     }
 
@@ -389,11 +392,12 @@ actor NearbyEngine {
         guard isRunning, !publishIsScheduled else { return }
         publishIsScheduled = true
         queue.asyncAfter(deadline: .now() + Self.coalescingInterval) { [weak self] in
-            self?.assumeIsolated { $0.publish() }
+            self?.publish()
         }
     }
 
     private func publish() {
+        dispatchPrecondition(condition: .onQueue(queue))
         publishIsScheduled = false
         guard isRunning else { return }
         let computers = records.computers(excluding: local)
