@@ -20,22 +20,7 @@ struct LibrarySidebar: View {
 
             Section("Groups") {
                 ForEach(model.library.groups) { group in
-                    Label(group.name, systemImage: group.symbolName)
-                        .badge(model.library.computers(in: group.id).count)
-                        .tag(LibraryFilter.group(group.id))
-                        .contextMenu {
-                            Button("Rename…", systemImage: "pencil") {
-                                groupName = group.name
-                                renamingGroup = group
-                            }
-                            Button("Delete Group", systemImage: "trash", role: .destructive) {
-                                if filter == .group(group.id) { filter = .all }
-                                model.library.deleteGroup(group.id)
-                            }
-                        }
-                        .dropDestination(for: String.self) { items, _ in
-                            move(items, to: group.id)
-                        }
+                    groupRow(group)
                 }
                 .onMove { offsets, destination in
                     model.library.moveGroups(fromOffsets: offsets, toOffset: destination)
@@ -106,6 +91,27 @@ struct LibrarySidebar: View {
                 renamingGroup = nil
             }
         }
+    }
+
+    private func groupRow(_ group: ComputerGroup) -> some View {
+        Label(group.name, systemImage: group.symbolName)
+            .badge(model.library.computers(in: group.id).count)
+            .tag(LibraryFilter.group(group.id))
+            .contextMenu {
+                Button("Rename…", systemImage: "pencil") {
+                    groupName = group.name
+                    renamingGroup = group
+                }
+                Button(role: .destructive) {
+                    if filter == .group(group.id) { filter = .all }
+                    model.library.deleteGroup(group.id)
+                } label: {
+                    Label("Delete Group", systemImage: "trash")
+                }
+            }
+            .dropDestination(for: String.self) { items, _ in
+                move(items, to: group.id)
+            }
     }
 
     private func row(_ item: LibraryFilter, count: Int) -> some View {

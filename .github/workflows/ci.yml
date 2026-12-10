@@ -27,8 +27,9 @@ jobs:
         run: |
           xcodebuild -version
           echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
-      - name: Cache SwiftPM dependencies
-        uses: actions/cache@v4
+      - name: Restore SwiftPM dependency cache
+        id: dependencies
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -36,31 +37,34 @@ jobs:
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}
           restore-keys: |
             swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-
-      - name: Cache compiled intermediates
-        uses: actions/cache@v4
+      - name: Restore compiled intermediates
+        id: intermediates
+        uses: actions/cache/restore@v4
         with:
           path: |
-            build/macOS/Build/Intermediates.noindex
-            build/iOS/Build/Intermediates.noindex
+            build/macOS/Build
+            build/iOS/Build
             build/package-tests/arm64-apple-macosx/debug
             build/engine-tests/arm64-apple-macosx/debug
-          key: intermediates-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          key: intermediates-v2-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-${{ github.sha }}
           restore-keys: |
-            intermediates-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-
+            intermediates-v2-${{ runner.arch }}-${{ steps.toolchain.outputs.version }}-${{ hashFiles('**/Package.swift', '**/Package.resolved', 'Config/Base.xcconfig', 'OpenScreens.xcodeproj/project.pbxproj') }}-
       - name: Seed Xcode dependency versions
+        id: lockfile
         run: |
           lock_dir=OpenScreens.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           mkdir -p "$lock_dir"
           cp Packages/OpenScreensKit/Package.resolved "$lock_dir/Package.resolved"
       - name: Build macOS app
         run: |
-          xcodebuild build -project OpenScreens.xcodeproj -scheme OpenScreens \
+          xcodebuild build -quiet -project OpenScreens.xcodeproj -scheme OpenScreens \
             -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build/macOS -clonedSourcePackagesDirPath build/SourcePackages \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
       - name: Build iPhone and iPad app
+        if: ${{ !cancelled() && steps.lockfile.outcome == 'success' }}
         run: |
-          xcodebuild build -project OpenScreens.xcodeproj -scheme 'OpenScreens iOS' \
+          xcodebuild build -quiet -project OpenScreens.xcodeproj -scheme 'OpenScreens iOS' \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build/iOS -clonedSourcePackagesDirPath build/SourcePackages \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
@@ -72,6 +76,24 @@ jobs:
         run: >-
           swift test --package-path Vendor/rootshell-vnc --scratch-path "$PWD/build/engine-tests"
           --filter "RFBProtocolTests|RFBTransportTests|VideoSourceFrameCounterTests|FileTransferNameTests|RemoteDisplaySizeTests"
+      - name: Save SwiftPM dependencies
+        if: ${{ !cancelled() && steps.dependencies.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            build/SourcePackages
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+      - name: Save compiled intermediates
+        if: ${{ !cancelled() && steps.intermediates.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/macOS/Build
+            build/iOS/Build
+            build/package-tests/arm64-apple-macosx/debug
+            build/engine-tests/arm64-apple-macosx/debug
+          key: ${{ steps.intermediates.outputs.cache-primary-key }}
       - name: Upload both packages
         uses: actions/upload-artifact@v4
         with:
