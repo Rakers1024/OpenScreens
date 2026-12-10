@@ -189,12 +189,11 @@ struct LibraryLayoutTests {
         model.library.add(Computer(
             name: "Studio", host: "studio.local", settings: .defaults(for: .mac)))
 
-        // Nothing in the window is shaped like the notice while there is
-        // nothing to say, so what is found below is the notice.
+        // The notice only exists when an update is available.
         do {
             let (window, host, _) = try await makeWindow(for: model, showing: .all)
             defer { window.close() }
-            #expect(host.viewsShapedLikeANotice().isEmpty)
+            #expect(host.descendant(identifiedBy: UpdateBannerMaterial.identifier) == nil)
         }
 
         // Found while a session is open, which is when the notice is all
@@ -209,12 +208,12 @@ struct LibraryLayoutTests {
         let sidebar = try #require(split.arrangedSubviews.first)
         let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
         let notice = try #require(
-            host.viewsShapedLikeANotice().first, "the notice is not in the library")
+            host.descendant(identifiedBy: UpdateBannerMaterial.identifier), "the notice is not in the library")
         let frame = notice.convert(notice.bounds, to: nil)
         #expect(
             frame.minX >= sidebarFrame.maxX - 1,
             "the notice \(frame) lies over the sidebar \(sidebarFrame)")
-        #expect(frame.maxX <= host.bounds.maxX + 1, "the notice \(frame) runs out of the window")
+        #expect(frame.maxX <= host.convert(host.bounds, to: nil).maxX + 1, "the notice \(frame) runs out of the window")
     }
 }
 
@@ -227,22 +226,12 @@ private extension NSView {
         return nil
     }
 
-    /// The views a notice on glass is drawn in: SwiftUI gives glass a view
-    /// of its own, and the notice is a strip of it, wide and one or two
-    /// lines high. A window that is not on screen tells assistive software
-    /// nothing, so the notice cannot be found the way that software would.
-    func viewsShapedLikeANotice() -> [NSView] {
-        var found: [NSView] = []
-        func look(in view: NSView) {
-            let frame = view.convert(view.bounds, to: nil)
-            if String(describing: type(of: view)).contains("GraphicsView"),
-               (40...90).contains(frame.height), frame.width > 200 {
-                found.append(view)
-            }
-            for subview in view.subviews { look(in: subview) }
+    func descendant(identifiedBy identifier: NSUserInterfaceItemIdentifier) -> NSView? {
+        for subview in subviews {
+            if subview.identifier == identifier { return subview }
+            if let match = subview.descendant(identifiedBy: identifier) { return match }
         }
-        look(in: self)
-        return found
+        return nil
     }
 }
 #endif

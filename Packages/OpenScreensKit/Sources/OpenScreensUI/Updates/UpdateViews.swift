@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import OpenScreensCore
 import SwiftUI
 
@@ -160,7 +163,11 @@ struct UpdateBanner: View {
             UpdateBannerContent()
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .glassPanel(cornerRadius: 16, tint: .accentColor.opacity(0.12))
+                .background {
+                    UpdateBannerMaterial()
+                        .overlay(Color.accentColor.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
                 .contentShape(.rect)
                 .onTapGesture {
                     updates.showDetails()
@@ -175,7 +182,21 @@ struct UpdateBanner: View {
     }
 }
 
-/// What the notice says and offers, without the glass it sits on.
+struct UpdateBannerMaterial: NSViewRepresentable {
+    static let identifier = NSUserInterfaceItemIdentifier("OpenScreensUpdateBanner")
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.identifier = Self.identifier
+        view.material = .popover
+        view.blendingMode = .withinWindow
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// What the notice says and offers.
 struct UpdateBannerContent: View {
     @Environment(AppModel.self) private var model
 
