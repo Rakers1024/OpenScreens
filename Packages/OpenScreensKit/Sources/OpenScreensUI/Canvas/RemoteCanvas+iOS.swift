@@ -265,7 +265,7 @@ public final class RemoteCanvasView: UIView {
         // status bar manager for the bar's frame from here made it apply a
         // pending change of the bar there and then, in the middle of this
         // layout, and lay the whole window out again.
-        let sensorSide: SessionChromeLayout.Side? = switch window?.windowScene?.interfaceOrientation {
+        let sensorSide: SessionChromeLayout.Side? = switch window?.windowScene?.effectiveGeometry.interfaceOrientation {
         // Named for where the home indicator is; the sensors are opposite.
         case .landscapeRight: .left
         case .landscapeLeft: .right

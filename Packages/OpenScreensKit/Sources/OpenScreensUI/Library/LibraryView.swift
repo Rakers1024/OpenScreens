@@ -476,6 +476,11 @@ private struct EmptyLibraryView: View {
                 .padding(32)
                 .frame(maxWidth: .infinity)
         }
+        #if os(macOS)
+        .defaultScrollAnchor(.center, for: .alignment)
+        #else
+        .defaultScrollAnchor(.center)
+        #endif
         .scrollBounceBehavior(.basedOnSize)
     }
 
