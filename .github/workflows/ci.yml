@@ -13,6 +13,7 @@ on:
         options:
           - xcode-27
           - macos-26
+          - macos-15
 
 permissions:
   contents: read
@@ -27,12 +28,19 @@ jobs:
     runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: ${{ inputs.runner == 'macos-26' && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      APPLE_RUNNER: ${{ inputs.runner || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v5
       - name: Identify toolchain
         id: toolchain
         run: |
+          case "$APPLE_RUNNER" in
+            xcode-27) xcode=27.2 ;;
+            macos-26) xcode=26.6 ;;
+            macos-15) xcode=26.3 ;;
+          esac
+          export DEVELOPER_DIR="/Applications/Xcode_$xcode.app/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           echo "version=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
       - name: Restore SwiftPM dependency cache
@@ -137,8 +145,8 @@ jobs:
             exit 0
           fi
           notes='Apple Silicon DMG for macOS 15.0 or later (ad hoc signed, without notarization). Unsigned device IPA for iOS and iPadOS 17.0 or later. The IPA requires signing before installation.'
-          if [[ "$APPLE_RUNNER" == macos-26 ]]; then
-            notes="$notes This build uses Xcode 26.6, so it relies on standard display mirroring and omits foldable hinge controls."
+          if [[ "$APPLE_RUNNER" != xcode-27 ]]; then
+            notes="$notes This build uses Xcode 26, so it relies on standard display mirroring and omits foldable hinge controls."
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
             --title "OpenScreens Apple Silicon and iOS (${GITHUB_SHA:0:12})" \
