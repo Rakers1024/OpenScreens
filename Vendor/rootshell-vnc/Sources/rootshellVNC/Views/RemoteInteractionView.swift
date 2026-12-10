@@ -338,7 +338,11 @@ final class RemoteInputUIView: UIView, UIKeyInput, UIGestureRecognizerDelegate,
         action: #selector(handleHover(_:)))
     private lazy var pointerInteraction = UIPointerInteraction(delegate: self)
     #if !targetEnvironment(macCatalyst) && !os(visionOS)
-    private lazy var pencilInteraction = UIPencilInteraction(delegate: self)
+    private lazy var pencilInteraction: UIPencilInteraction = {
+        let interaction = UIPencilInteraction()
+        interaction.delegate = self
+        return interaction
+    }()
     #endif
     #if targetEnvironment(macCatalyst)
     private lazy var secondaryClickInteraction = UIContextMenuInteraction(delegate: self)
@@ -370,9 +374,12 @@ final class RemoteInputUIView: UIView, UIKeyInput, UIGestureRecognizerDelegate,
     /// Prepared at touch-down so the taptic engine is already spun up when a
     /// hold turns into a drag; the confirmation is useless if it lands after
     /// the drag has visibly started.
-    private lazy var dragEngageFeedback = UIImpactFeedbackGenerator(
-        style: .light,
-        view: self)
+    private lazy var dragEngageFeedback: UIImpactFeedbackGenerator = {
+        if #available(iOS 17.5, *) {
+            return UIImpactFeedbackGenerator(style: .light, view: self)
+        }
+        return UIImpactFeedbackGenerator(style: .light)
+    }()
     #endif
 
     override var keyCommands: [UIKeyCommand]? {
@@ -4523,13 +4530,22 @@ extension RemoteInputUIView: UIContextMenuInteractionDelegate {
 extension RemoteInputUIView: UIPencilInteractionDelegate {
     private static let pencilBarrelTapRecency: CFTimeInterval = 5
 
+    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        handlePencilTap(hoverLocation: nil)
+    }
+
+    @available(iOS 17.5, *)
     func pencilInteraction(
         _ interaction: UIPencilInteraction,
         didReceiveTap tap: UIPencilInteraction.Tap
     ) {
+        handlePencilTap(hoverLocation: tap.hoverPose?.location)
+    }
+
+    private func handlePencilTap(hoverLocation: CGPoint?) {
         guard UIPencilInteraction.preferredTapAction != .ignore,
               !pointerDragActive else { return }
-        if let hoverLocation = tap.hoverPose?.location {
+        if let hoverLocation {
             // Hover-capable hardware reports the pencil's position in this
             // view's coordinates; outside our bounds means another pane owns
             // the tap.

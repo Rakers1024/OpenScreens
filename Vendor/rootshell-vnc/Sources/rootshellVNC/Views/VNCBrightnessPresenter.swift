@@ -266,10 +266,12 @@ final class VNCBrightnessPresenter {
         } else if let name = extendedColorSpace.name {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, name)
         }
-        IOSurfaceSetValue(
-            surface,
-            kIOSurfaceContentHeadroom,
-            NSNumber(value: headroom))
+        if #available(iOS 18.0, macOS 15.0, *) {
+            IOSurfaceSetValue(
+                surface,
+                kIOSurfaceContentHeadroom,
+                NSNumber(value: headroom))
+        }
     }
 
     private func ioSurface(for pixelBuffer: CVPixelBuffer) -> IOSurfaceRef? {
